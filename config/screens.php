@@ -1,0 +1,36 @@
+<?php
+
+// Kon page kon screen-er under-e. Upor theke prothom match dhora hoy.
+// Match na hole shudhu Administrator dhukte parbe.
+return [
+    'Data-Entry/*cutting*' => 'Cutting entry',
+    'Data-Entry/*input*' => 'Input entry',
+    'Data-Entry/*fin*' => 'Finishing entry',
+    'Data-Entry/*packing*' => 'Finishing entry',
+    'Data-Entry/*outsource*' => 'Outsourcing Work',
+    'Data-Entry/orders*' => 'Order Sheet',
+    'Data-Entry/*' => 'Sewing entry',
+    'Dashboard/planning-page' => 'Production Planning',
+    'Dashboard/*' => 'Dashboard',
+    'Admin-Panel/databank*' => 'Data Archive',
+    'Admin-Panel/*' => 'Admin Panel',
+    'Quality/*' => 'Quality',
+    'Planning/*' => 'Production Planning',
+    'Cutting/*' => 'Cutting entry',
+    'Merchandising-Masters/*' => 'Master Data Setup',
+    'Master-Data-Setup/*' => 'Master Data Setup',
+    'Merchandising/*' => 'Order Sheet',
+    'Sample-Setup/*' => 'Order Sheet',
+    'Store/*' => 'Store',
+    'Material-Procurement/*' => 'Store',
+    'Commercial/*' => 'Commercial',
+    'Accounts/*' => 'Accounts',
+    'Gate-Pass/*' => 'Gate Pass',
+    'HR-Payroll/*' => 'HR & Payroll',
+    'IE-SAM/*' => 'IE & SAM',
+    'Registers/*' => 'Registers',
+    'Reports/*' => 'Reports & Efficiency',
+    'Efficiency/*' => 'Reports & Efficiency',
+    'Management-MIS/*' => 'Reports & Efficiency',
+    'Audit/*' => 'Reports & Efficiency',
+];
