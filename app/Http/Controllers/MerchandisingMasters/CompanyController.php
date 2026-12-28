@@ -19,17 +19,11 @@ class CompanyController extends Controller
     public function getdata(Request $request)
     {
         if ($request->ajax()) {
-            $canEdit = auth()->user()->canScreen(screen_for('Merchandising-Masters/masters-kind-company'), 'edit');
-
             return DataTables::of(Company::query())
                 ->editColumn('is_active', function ($row) {
                     return $row->is_active ? 'Yes' : 'No';
                 })
-                ->addColumn('action', function ($row) use ($canEdit) {
-                    if (! $canEdit) {
-                        return '';
-                    }
-
+                ->addColumn('action', function ($row) {
                     $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
 
                     $statusBtn = '<button type="button" class="status-toggle" data-id="' . $row->id . '">'

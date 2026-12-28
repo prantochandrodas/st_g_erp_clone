@@ -1,5 +1,7 @@
-<section class="md-card">
+<div class="md-dialog-head">
     <h5>{{ $edit ? 'Edit' : 'Add' }} Company</h5>
+    <button type="button" class="close-modal" aria-label="Close">&times;</button>
+</div>
     <form id="companyForm" method="post" class="md-form"
           action="/Merchandising-Masters/masters-kind-company/{{ $edit ? 'update/'.$edit->id : 'store' }}">
         @csrf
@@ -24,9 +26,10 @@
             </select>
         </label>
 
-        <div>
+        <p id="formMsg" role="alert" class="md-form-error" hidden></p>
+
+        <div class="md-form-actions">
             <button>{{ $edit ? 'Save changes' : 'Add' }}</button>
-            @if ($edit) <button type="button" id="cancelEdit">Cancel</button> @endif
+            <button type="button" class="close-modal md-cancel">Cancel</button>
         </div>
     </form>
-</section>

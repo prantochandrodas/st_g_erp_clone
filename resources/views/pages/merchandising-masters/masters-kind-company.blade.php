@@ -6,23 +6,27 @@
 @section('page')
     @include('partials.masters-tabs')
 
-    @php($page = 'Merchandising-Masters/masters-kind-company')
-    @php($canEdit = auth()->user()->canScreen(screen_for($page), 'edit'))
+    <section class="md-card md-toolbar">
+        <button type="button" id="addCompany">Add Company</button>
+    </section>
 
-    @if ($canEdit)
+    <dialog id="companyModal" class="md-dialog">
         <div id="companyFormBox">
             @include('pages.merchandising-masters.company-form', ['edit' => null])
         </div>
-        <section class="md-card">
-            <a class="md-btn" href="/{{ $page }}/template">Download template</a>
-            <form method="post" action="/{{ $page }}/import" enctype="multipart/form-data"
-                class="in">
-                @csrf
-                <input type="file" name="file" accept=".csv" required style="width:auto">
-                <button>Import CSV</button>
-            </form>
-        </section>
-    @endif
+    </dialog>
+
+    {{-- Download template ar Import CSV apatoto bondho
+    <section class="md-card">
+        <a class="md-btn" href="/Merchandising-Masters/masters-kind-company/template">Download template</a>
+        <form method="post" action="/Merchandising-Masters/masters-kind-company/import" enctype="multipart/form-data"
+            class="in">
+            @csrf
+            <input type="file" name="file" accept=".csv" required style="width:auto">
+            <button>Import CSV</button>
+        </form>
+    </section>
+    --}}
 
     <section class="md-card">
         <table id="companyTable" style="width:100%">
@@ -46,6 +50,7 @@
             var baseUrl = '/Merchandising-Masters/masters-kind-company';
             var token = '{{ csrf_token() }}';
             var blankForm = $('#companyFormBox').html();
+            var modal = document.getElementById('companyModal');
 
             var table = $('#companyTable').DataTable({
                 processing: true,
@@ -87,15 +92,33 @@
                 $('#msg').text(text).css('color', ok ? '#047857' : '#b91c1c').prop('hidden', false);
             }
 
-            function showError(xhr) {
+            function errorText(xhr) {
                 var errors = xhr.responseJSON && xhr.responseJSON.errors;
                 var message = errors ? Object.values(errors)[0][0] : (xhr.responseJSON && xhr.responseJSON.message);
-                showMessage(message || 'Something went wrong!', false);
+                return message || 'Something went wrong!';
             }
+
+            function showError(xhr) {
+                showMessage(errorText(xhr), false);
+            }
+
+            function openModal(html) {
+                $('#companyFormBox').html(html);
+                modal.showModal();
+            }
+
+            $('#addCompany').on('click', function() {
+                openModal(blankForm);
+            });
+
+            $(document).on('click', '.close-modal', function() {
+                modal.close();
+            });
 
             // Add + Update
             $(document).on('submit', '#companyForm', function(e) {
                 e.preventDefault();
+                $('#formMsg').prop('hidden', true);
 
                 $.ajax({
                     url: this.getAttribute('action'),
@@ -103,23 +126,18 @@
                     data: $(this).serialize(),
                     dataType: 'json',
                     success: function(response) {
-                        $('#companyFormBox').html(blankForm);
+                        modal.close();
                         table.ajax.reload(null, false);
                         showMessage(response.message, true);
                     },
-                    error: showError
+                    error: function(xhr) {
+                        $('#formMsg').text(errorText(xhr)).prop('hidden', false);
+                    }
                 });
             });
 
             $(document).on('click', '.edit', function() {
-                $.get(baseUrl + '/edit/' + $(this).data('id'), function(html) {
-                    $('#companyFormBox').html(html);
-                    window.scrollTo(0, 0);
-                });
-            });
-
-            $(document).on('click', '#cancelEdit', function() {
-                $('#companyFormBox').html(blankForm);
+                $.get(baseUrl + '/edit/' + $(this).data('id'), openModal).fail(showError);
             });
 
             $(document).on('click', '.status-toggle', function() {
