@@ -4,172 +4,198 @@ namespace App\Http\Controllers\MerchandisingMasters;
 
 use App\Http\Controllers\Controller;
 use App\Models\AccHolder;
-use Illuminate\Database\QueryException;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Yajra\DataTables\Facades\DataTables;
 
 class AccHolderController extends Controller
 {
-    private const DEFINITION = [
-        'table' => 'acc_holders',
-        'model' => 'AccHolder',
-        'title' => 'A/C Holder',
-        'children' => [
-            0 => [
-                0 => 'buyer_depts',
-                1 => 'acc_holder_id',
-            ],
-        ],
-        'fields' => [
-            'no' => [
-                'label' => 'A/C Holder No',
-                'type' => 'text',
-                'required' => true,
-                'options' => null,
-            ],
-            'name' => [
-                'label' => 'A/C Holder',
-                'type' => 'text',
-                'required' => true,
-                'options' => null,
-            ],
-            'job_title' => [
-                'label' => 'Job Title',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'department' => [
-                'label' => 'Department',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'is_active' => [
-                'label' => 'Active',
-                'type' => 'bool',
-                'required' => false,
-                'options' => null,
-            ],
-        ],
-    ];
-
-    public function index(Request $request): View
+    public function index()
     {
-        $page = 'Merchandising-Masters/masters-kind-accholder';
-        $def = self::DEFINITION;
-        $q = trim((string) $request->query('q', ''));
-
-        $rows = AccHolder::query()
-            ->when($q !== '', function ($query) use ($q): void {
-                $query->where(function ($search) use ($q): void {
-                    $search->where('no', 'like', "%{$q}%");
-                    $search->orWhere('name', 'like', "%{$q}%");
-                    $search->orWhere('job_title', 'like', "%{$q}%");
-                    $search->orWhere('department', 'like', "%{$q}%");
-                });
-            })
-            ->orderBy('id')
-            ->paginate(20)
-            ->withQueryString();
-
-        $options = [];
-
-        $edit = $request->query('edit') ? AccHolder::find($request->query('edit')) : null;
-
-        return view('pages.merchandising-masters.masters-kind-accholder', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
+        return view('pages.merchandising-masters.masters-kind-accholder');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function getdata(Request $request)
     {
-        AccHolder::create($this->validated($request->all()));
+        if ($request->ajax()) {
 
-        return back()->with('ok', 'Saved.');
+            return DataTables::of(AccHolder::query())
+                ->editColumn('is_active', function ($row) {
+                    return $row->is_active ? 'Yes' : 'No';
+                })
+                ->addColumn('action', function ($row) {
+                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+
+                    $statusBtn = '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
+                        . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
+
+                    $deleteBtn = '<form action="' . route('merchandising-masters.masters-kind-accholder.distroy', $row->id) . '" method="POST" class="in delete-form">
+                        ' . csrf_field() . method_field('DELETE') . '
+                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
+                    </form>';
+
+                    return $editBtn . $statusBtn . $deleteBtn;
+                })
+                ->rawColumns(['action'])
+                ->make(true);
+        }
     }
 
-    public function update(Request $request): RedirectResponse
+    public function store(Request $request)
     {
-        $row = AccHolder::findOrFail($request->route('id'));
-        $row->update($this->validated($request->all(), $row->id));
+        $request->validate([
+            'no' => 'required|string|max:255|unique:acc_holders,no',
+            'name' => 'required|string|max:255',
+            'job_title' => 'nullable|string|max:255',
+            'department' => 'nullable|string|max:255',
+            'is_active' => 'nullable|boolean',
+        ]);
 
-        return redirect($request->route('back'))->with('ok', 'Changes saved.');
+        try {
+            DB::beginTransaction();
+
+            AccHolder::create([
+                'no' => $request->no,
+                'name' => $request->name,
+                'job_title' => $request->job_title,
+                'department' => $request->department,
+                'is_active' => $request->is_active ?? 1,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'A/C Holder Created Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
     }
 
-    public function destroy(Request $request): RedirectResponse
+    public function edit($id)
     {
-        $row = AccHolder::findOrFail($request->route('id'));
+        $edit = AccHolder::findOrFail($id);
 
-        if (DB::table('buyer_depts')->where('acc_holder_id', $row->id)->exists()) {
-            return back()->withErrors('Delete kora jabe na: buyer_depts table-e eta use hocche.');
+        return view('pages.merchandising-masters.accholder-form', compact('edit'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $find = AccHolder::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'A/C Holder not found!'], 404);
+        }
+
+        $request->validate([
+            'no' => 'required|string|max:255|unique:acc_holders,no,' . $find->id,
+            'name' => 'required|string|max:255',
+            'job_title' => 'nullable|string|max:255',
+            'department' => 'nullable|string|max:255',
+            'is_active' => 'nullable|boolean',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $find->update([
+                'no' => $request->no,
+                'name' => $request->name,
+                'job_title' => $request->job_title,
+                'department' => $request->department,
+                'is_active' => $request->is_active ?? $find->is_active,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'A/C Holder Updated Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
+    }
+
+    public function statusUpdate($id)
+    {
+        $find = AccHolder::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'A/C Holder not found!'], 404);
+        }
+
+        $find->update(['is_active' => ! $find->is_active]);
+
+        return response()->json(['success' => true, 'message' => 'Status Updated Successfully!']);
+    }
+
+    public function distroy($id)
+    {
+        $find = AccHolder::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'A/C Holder not found!'], 404);
+        }
+
+        if (DB::table('buyer_depts')->where('acc_holder_id', $find->id)->exists()) {
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: buyer_depts table-e eta use hocche.'], 422);
         }
 
         try {
-            $row->delete();
-        } catch (QueryException) {
-            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
+            $find->delete();
+        } catch (\Exception $e) {
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
         }
 
-        return back()->with('ok', 'Deleted.');
+        return response()->json(['success' => true, 'message' => 'A/C Holder Deleted Successfully!']);
     }
 
-    public function template(Request $request): StreamedResponse
+    public function template()
     {
-        $headers = ['no', 'name', 'job_title', 'department', 'is_active'];
-
-        return response()->streamDownload(function () use ($headers): void {
-            echo implode(',', $headers)."\n";
+        return response()->streamDownload(function () {
+            echo "no,name,job_title,department,is_active\n";
         }, 'acc_holders.csv');
     }
 
-    public function import(Request $request): RedirectResponse
+    public function import(Request $request)
     {
         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
-        $headers = array_map(fn (string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+        $headers = array_map(fn($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
 
-        DB::transaction(function () use ($handle, $headers): void {
+        DB::transaction(function () use ($handle, $headers) {
             $line = 1;
+
             while (($cells = fgetcsv($handle, escape: '')) !== false) {
                 $line++;
+
                 if (count($cells) !== count($headers)) {
                     continue;
                 }
 
                 $row = array_combine($headers, $cells);
 
-                try {
-                    AccHolder::create($this->validated($row));
-                } catch (ValidationException $exception) {
-                    throw ValidationException::withMessages(['file' => "Line {$line}: ".$exception->getMessage()]);
+                $validator = Validator::make($row, [
+                    'no' => 'required|string|max:255|unique:acc_holders,no',
+                    'name' => 'required|string|max:255',
+                    'job_title' => 'nullable|string|max:255',
+                    'department' => 'nullable|string|max:255',
+                    'is_active' => 'nullable|boolean',
+                ]);
+
+                if ($validator->fails()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'file' => "Line {$line}: " . $validator->errors()->first(),
+                    ]);
                 }
+
+                AccHolder::create($validator->validated());
             }
         });
+
         fclose($handle);
 
         return back()->with('ok', 'Imported.');
-    }
-
-    private function validated(array $input, ?int $id = null): array
-    {
-        return Validator::make($input, [
-            'no' => ['required', 'string', 'max:255', Rule::unique('acc_holders', 'no')->ignore($id)],
-            'name' => ['required', 'string', 'max:255'],
-            'job_title' => ['nullable', 'string', 'max:255'],
-            'department' => ['nullable', 'string', 'max:255'],
-            'is_active' => ['nullable', 'boolean'],
-        ], [], [
-            'no' => 'A/C Holder No',
-            'name' => 'A/C Holder',
-            'job_title' => 'Job Title',
-            'department' => 'Department',
-            'is_active' => 'Active',
-        ])->validate();
     }
 }
