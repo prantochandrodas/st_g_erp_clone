@@ -1,0 +1,89 @@
+.md {
+    padding: 14px;
+    color: #0f172a;
+}
+
+.md-card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 12px;
+    overflow-x: auto;
+}
+
+.md-tabs a {
+    display: inline-block;
+    padding: 6px 12px;
+    margin: 2px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #0f172a;
+    text-decoration: none;
+    font-size: 13px;
+}
+
+.md-tabs a.on {
+    background: #4f46e5;
+    color: #fff;
+}
+
+.md-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 10px;
+    align-items: end;
+}
+
+.md label {
+    font-size: 12px;
+    font-weight: 700;
+    display: block;
+}
+
+.md input,
+.md select {
+    width: 100%;
+    min-height: 36px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-weight: 400;
+}
+
+.md button,
+.md .md-btn {
+    border: 0;
+    border-radius: 8px;
+    background: #111;
+    color: #fff;
+    padding: 8px 14px;
+    font-weight: 700;
+    font-size: 13px;
+    text-decoration: none;
+}
+
+.md table {
+    width: 100%;
+    font-size: 13px;
+}
+
+.md th,
+.md td {
+    padding: 8px;
+    border-bottom: 1px solid #eef2f7;
+    white-space: nowrap;
+}
+
+.md form.in {
+    display: inline;
+}
+
+.md .dataTables_wrapper input,
+.md .dataTables_wrapper select {
+    width: auto;
+}
+
+.md .dataTables_wrapper {
+    font-size: 13px;
+}
