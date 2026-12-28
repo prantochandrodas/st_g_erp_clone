@@ -95,6 +95,7 @@
     <script src="{{ asset('assets/vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+    <script src="{{ asset('assets/js/sweetalert2.all.min.js') }}"></script>
     @stack('scripts')
 @else
     @yield('content')

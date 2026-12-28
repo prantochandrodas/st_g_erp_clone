@@ -88,8 +88,13 @@
                 ]
             });
 
-            function showMessage(text, ok) {
-                $('#msg').text(text).css('color', ok ? '#047857' : '#b91c1c').prop('hidden', false);
+            function showSuccess(text) {
+                Swal.fire({
+                    icon: 'success',
+                    title: text,
+                    timer: 2000,
+                    showConfirmButton: false
+                });
             }
 
             function errorText(xhr) {
@@ -99,7 +104,11 @@
             }
 
             function showError(xhr) {
-                showMessage(errorText(xhr), false);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Oops...',
+                    text: errorText(xhr)
+                });
             }
 
             function openModal(html) {
@@ -128,7 +137,7 @@
                     success: function(response) {
                         modal.close();
                         table.ajax.reload(null, false);
-                        showMessage(response.message, true);
+                        showSuccess(response.message);
                     },
                     error: function(xhr) {
                         $('#formMsg').text(errorText(xhr)).prop('hidden', false);
@@ -150,14 +159,40 @@
                     dataType: 'json',
                     success: function(response) {
                         table.ajax.reload(null, false);
-                        showMessage(response.message, true);
+                        showSuccess(response.message);
                     },
                     error: showError
                 });
             });
 
-            $(document).on('submit', '.delete-form', function() {
-                return confirm('Delete korben?');
+            $(document).on('submit', '.delete-form', function(e) {
+                e.preventDefault();
+                var form = $(this);
+
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Are you sure?',
+                    text: 'Delete korle ar ferot ana jabe na!',
+                    showCancelButton: true,
+                    confirmButtonColor: '#b91c1c',
+                    confirmButtonText: 'Yes, delete it!'
+                }).then(function(result) {
+                    if (!result.isConfirmed) {
+                        return;
+                    }
+
+                    $.ajax({
+                        url: form.attr('action'),
+                        type: 'POST',
+                        data: form.serialize(),
+                        dataType: 'json',
+                        success: function(response) {
+                            table.ajax.reload(null, false);
+                            showSuccess(response.message);
+                        },
+                        error: showError
+                    });
+                });
             });
         });
     </script>

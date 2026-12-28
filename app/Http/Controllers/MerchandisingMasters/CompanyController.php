@@ -128,16 +128,17 @@ class CompanyController extends Controller
         $find = Company::find($id);
 
         if (! $find) {
-            return back()->withErrors('Company not found!');
+            return response()->json(['success' => false, 'message' => 'Company not found!'], 404);
         }
 
         try {
             $find->delete();
         } catch (\Exception $e) {
-            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
         }
 
-        return redirect()->route('merchandising-masters.masters-kind-company.index')->with('ok', 'Company Deleted Successfully!');
+        return response()->json(['success' => true, 'message' => 'Company Deleted Successfully!']);
     }
 
     public function template()
