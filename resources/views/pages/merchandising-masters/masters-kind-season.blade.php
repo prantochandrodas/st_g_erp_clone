@@ -93,10 +93,21 @@
             function openModal(html) {
                 $('#seasonFormBox').html(html);
                 modal.showModal();
+
+                // dropdown modal er bhitorei rakhte hobe, noyto modal er pichone chole jay
+                $('#seasonFormBox select').select2({
+                    width: '100%',
+                    dropdownParent: $(modal)
+                });
             }
 
             $('#addSeason').on('click', function() {
                 openModal(blankForm);
+            });
+
+            // label er default click select2 theke focus kere ney
+            $('#seasonModal').on('click', 'label .select2', function(e) {
+                e.preventDefault();
             });
 
             $(document).on('click', '.close-modal', function() {

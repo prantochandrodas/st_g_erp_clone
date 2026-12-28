@@ -97,10 +97,21 @@
             function openModal(html) {
                 $('#buyerDeptFormBox').html(html);
                 modal.showModal();
+
+                // dropdown modal er bhitorei rakhte hobe, noyto modal er pichone chole jay
+                $('#buyerDeptFormBox select').select2({
+                    width: '100%',
+                    dropdownParent: $(modal)
+                });
             }
 
             $('#addBuyerDept').on('click', function() {
                 openModal(blankForm);
+            });
+
+            // label er default click select2 theke focus kere ney
+            $('#buyerDeptModal').on('click', 'label .select2', function(e) {
+                e.preventDefault();
             });
 
             $(document).on('click', '.close-modal', function() {

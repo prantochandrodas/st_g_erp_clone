@@ -99,3 +99,10 @@
 .md-form-error { margin: 0; color: #b91c1c; font-size: 13px; }
 .md-form-actions { display: flex; gap: 10px; }
 .md button.md-cancel { background: #64748b; }
+
+/* Select2 (modal er bhitore) */
+.md-dialog { overflow: visible; }
+.md-dialog .select2-container .select2-selection--single { height: 36px; border-color: #cbd5e1; border-radius: 8px; font-weight: 400; }
+.md-dialog .select2-container--default .select2-selection--single .select2-selection__rendered { line-height: 34px; }
+.md-dialog .select2-container--default .select2-selection--single .select2-selection__arrow { height: 34px; }
+.md-dialog .select2-dropdown { font-size: 13px; font-weight: 400; border-color: #cbd5e1; }
