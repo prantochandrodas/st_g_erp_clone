@@ -125,7 +125,7 @@ class PbuyerController extends Controller
         $headers = ['no', 'short_name', 'name', 'is_active'];
 
         return response()->streamDownload(function () use ($headers): void {
-            echo implode(',', $headers)."\n";
+            echo implode(',', $headers) . "\n";
         }, 'pbuyers.csv');
     }
 
@@ -134,7 +134,7 @@ class PbuyerController extends Controller
         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
-        $headers = array_map(fn (string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+        $headers = array_map(fn(string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
 
         DB::transaction(function () use ($handle, $headers): void {
             $line = 1;
@@ -149,7 +149,7 @@ class PbuyerController extends Controller
                 try {
                     Pbuyer::create($this->validated($row));
                 } catch (ValidationException $exception) {
-                    throw ValidationException::withMessages(['file' => "Line {$line}: ".$exception->getMessage()]);
+                    throw ValidationException::withMessages(['file' => "Line {$line}: " . $exception->getMessage()]);
                 }
             }
         });
