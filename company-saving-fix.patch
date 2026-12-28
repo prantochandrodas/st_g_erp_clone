@@ -1,0 +1,48 @@
+diff --git a/app/Http/Controllers/MerchandisingMasters/CompanyController.php b/app/Http/Controllers/MerchandisingMasters/CompanyController.php
+index bb1aec7..611d1c7 100644
+--- a/app/Http/Controllers/MerchandisingMasters/CompanyController.php
++++ b/app/Http/Controllers/MerchandisingMasters/CompanyController.php
+@@ -31,7 +31,7 @@ public function getdata(Request $request)
+ 
+                     $deleteBtn = '<form action="' . route('merchandising-masters.masters-kind-company.distroy', $row->id) . '" method="POST" class="in delete-form">
+                         ' . csrf_field() . method_field('DELETE') . '
+-                        <button type="submit" style="background:#b91c1c">Delete</button>
++                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
+                     </form>';
+ 
+                     return $editBtn . $statusBtn . $deleteBtn;
+diff --git a/resources/views/pages/merchandising-masters/company-form.blade.php b/resources/views/pages/merchandising-masters/company-form.blade.php
+index dddae4d..104faf5 100644
+--- a/resources/views/pages/merchandising-masters/company-form.blade.php
++++ b/resources/views/pages/merchandising-masters/company-form.blade.php
+@@ -29,7 +29,7 @@
+         <p id="formMsg" role="alert" class="md-form-error" hidden></p>
+ 
+         <div class="md-form-actions">
+-            <button>{{ $edit ? 'Save changes' : 'Add' }}</button>
++            <button type="submit" data-no-busy="1">{{ $edit ? 'Save changes' : 'Add' }}</button>
+             <button type="button" class="close-modal md-cancel">Cancel</button>
+         </div>
+     </form>
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-company.blade.php b/resources/views/pages/merchandising-masters/masters-kind-company.blade.php
+index df9e656..433ca8c 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-company.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-company.blade.php
+@@ -128,6 +128,7 @@ function openModal(html) {
+             $(document).on('submit', '#companyForm', function(e) {
+                 e.preventDefault();
+                 $('#formMsg').prop('hidden', true);
++                var button = $(this).find('[type=submit]').prop('disabled', true);
+ 
+                 $.ajax({
+                     url: this.getAttribute('action'),
+@@ -139,6 +140,9 @@ function openModal(html) {
+                         table.ajax.reload(null, false);
+                         showSuccess(response.message);
+                     },
++                    complete: function() {
++                        button.prop('disabled', false);
++                    },
+                     error: function(xhr) {
+                         $('#formMsg').text(errorText(xhr)).prop('hidden', false);
+                     }

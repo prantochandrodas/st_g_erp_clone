@@ -29,7 +29,7 @@
         <p id="formMsg" role="alert" class="md-form-error" hidden></p>
 
         <div class="md-form-actions">
-            <button>{{ $edit ? 'Save changes' : 'Add' }}</button>
+            <button type="submit" data-no-busy="1">{{ $edit ? 'Save changes' : 'Add' }}</button>
             <button type="button" class="close-modal md-cancel">Cancel</button>
         </div>
     </form>

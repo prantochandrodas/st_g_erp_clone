@@ -128,6 +128,7 @@
             $(document).on('submit', '#companyForm', function(e) {
                 e.preventDefault();
                 $('#formMsg').prop('hidden', true);
+                var button = $(this).find('[type=submit]').prop('disabled', true);
 
                 $.ajax({
                     url: this.getAttribute('action'),
@@ -138,6 +139,9 @@
                         modal.close();
                         table.ajax.reload(null, false);
                         showSuccess(response.message);
+                    },
+                    complete: function() {
+                        button.prop('disabled', false);
                     },
                     error: function(xhr) {
                         $('#formMsg').text(errorText(xhr)).prop('hidden', false);

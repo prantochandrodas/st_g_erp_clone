@@ -31,7 +31,7 @@ class CompanyController extends Controller
 
                     $deleteBtn = '<form action="' . route('merchandising-masters.masters-kind-company.distroy', $row->id) . '" method="POST" class="in delete-form">
                         ' . csrf_field() . method_field('DELETE') . '
-                        <button type="submit" style="background:#b91c1c">Delete</button>
+                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
                     </form>';
 
                     return $editBtn . $statusBtn . $deleteBtn;
