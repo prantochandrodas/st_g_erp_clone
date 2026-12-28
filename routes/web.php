@@ -277,12 +277,21 @@ Route::middleware(['auth', 'screen'])->group(function () {
         Route::post('/masters-kind-buyerdept', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'store'])->defaults('page', 'Merchandising-Masters/masters-kind-buyerdept')->name('masters-kind-buyerdept.store');
         Route::put('/masters-kind-buyerdept/{id}', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'update'])->defaults('page', 'Merchandising-Masters/masters-kind-buyerdept')->defaults('back', '/Merchandising-Masters/masters-kind-buyerdept')->name('masters-kind-buyerdept.update');
         Route::delete('/masters-kind-buyerdept/{id}', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'destroy'])->defaults('page', 'Merchandising-Masters/masters-kind-buyerdept')->name('masters-kind-buyerdept.destroy');
-        Route::get('/masters-kind-company', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'index'])->defaults('page', 'Merchandising-Masters/masters-kind-company')->name('masters-kind-company.index');
-        Route::get('/masters-kind-company/template', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'template'])->defaults('page', 'Merchandising-Masters/masters-kind-company')->name('masters-kind-company.template');
-        Route::post('/masters-kind-company/import', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'import'])->defaults('page', 'Merchandising-Masters/masters-kind-company')->name('masters-kind-company.import');
-        Route::post('/masters-kind-company', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'store'])->defaults('page', 'Merchandising-Masters/masters-kind-company')->name('masters-kind-company.store');
-        Route::put('/masters-kind-company/{id}', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'update'])->defaults('page', 'Merchandising-Masters/masters-kind-company')->defaults('back', '/Merchandising-Masters/masters-kind-company')->name('masters-kind-company.update');
-        Route::delete('/masters-kind-company/{id}', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'destroy'])->defaults('page', 'Merchandising-Masters/masters-kind-company')->name('masters-kind-company.destroy');
+
+
+
+        Route::get('/masters-kind-company', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'index'])->name('masters-kind-company.index');
+        Route::get('/masters-kind-company/getdata', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'getdata'])->name('masters-kind-company.getdata');
+        Route::get('/masters-kind-company/template', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'template'])->name('masters-kind-company.template');
+        Route::post('/masters-kind-company/import', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'import'])->name('masters-kind-company.import');
+        Route::post('/masters-kind-company/store', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'store'])->name('masters-kind-company.store');
+        Route::get('/masters-kind-company/edit/{id}', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'edit'])->name('masters-kind-company.edit');
+        Route::put('/masters-kind-company/update/{id}', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'update'])->name('masters-kind-company.update');
+        Route::put('/masters-kind-company/status/{id}', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'statusUpdate'])->name('masters-kind-company.status');
+        Route::delete('/masters-kind-company/distroy/{id}', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'distroy'])->name('masters-kind-company.distroy');
+
+
+
         Route::get('/masters-kind-currency', [\App\Http\Controllers\MerchandisingMasters\CurrencyController::class, 'index'])->defaults('page', 'Merchandising-Masters/masters-kind-currency')->name('masters-kind-currency.index');
         Route::get('/masters-kind-currency/template', [\App\Http\Controllers\MerchandisingMasters\CurrencyController::class, 'template'])->defaults('page', 'Merchandising-Masters/masters-kind-currency')->name('masters-kind-currency.template');
         Route::post('/masters-kind-currency/import', [\App\Http\Controllers\MerchandisingMasters\CurrencyController::class, 'import'])->defaults('page', 'Merchandising-Masters/masters-kind-currency')->name('masters-kind-currency.import');
@@ -500,5 +509,4 @@ Route::middleware(['auth', 'screen'])->group(function () {
         Route::view('/store-stock', 'pages.store.store-stock')->name('store-stock');
         Route::view('/store-stores', 'pages.store.store-stores')->name('store-stores');
     });
-
 });
