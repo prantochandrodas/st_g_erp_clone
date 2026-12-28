@@ -1,0 +1,620 @@
+diff --git a/app/Http/Controllers/MerchandisingMasters/CompanyController.php b/app/Http/Controllers/MerchandisingMasters/CompanyController.php
+index 8c84cae..798dd5c 100644
+--- a/app/Http/Controllers/MerchandisingMasters/CompanyController.php
++++ b/app/Http/Controllers/MerchandisingMasters/CompanyController.php
+@@ -4,155 +4,191 @@
+ 
+ use App\Http\Controllers\Controller;
+ use App\Models\Company;
+-use Illuminate\Database\QueryException;
+-use Illuminate\Http\RedirectResponse;
+ use Illuminate\Http\Request;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+-use Illuminate\Validation\Rule;
+-use Illuminate\Validation\ValidationException;
+-use Illuminate\View\View;
+-use Symfony\Component\HttpFoundation\StreamedResponse;
++use Yajra\DataTables\Facades\DataTables;
+ 
+ class CompanyController extends Controller
+ {
+-    private const DEFINITION = [
+-        'table' => 'companies',
+-        'model' => 'Company',
+-        'title' => 'Company',
+-        'children' => [
+-        ],
+-        'fields' => [
+-            'no' => [
+-                'label' => 'Company No',
+-                'type' => 'text',
+-                'required' => true,
+-                'options' => null,
+-            ],
+-            'name' => [
+-                'label' => 'Company Name',
+-                'type' => 'text',
+-                'required' => true,
+-                'options' => null,
+-            ],
+-            'alias' => [
+-                'label' => 'Alias',
+-                'type' => 'text',
+-                'required' => false,
+-                'options' => null,
+-            ],
+-            'is_active' => [
+-                'label' => 'Active',
+-                'type' => 'bool',
+-                'required' => false,
+-                'options' => null,
+-            ],
+-        ],
+-    ];
+-
+-    public function index(Request $request): View
++    public function index()
+     {
+-        $page = 'Merchandising-Masters/masters-kind-company';
+-        $def = self::DEFINITION;
+-        $q = trim((string) $request->query('q', ''));
+-
+-        $rows = Company::query()
+-            ->when($q !== '', function ($query) use ($q): void {
+-                $query->where(function ($search) use ($q): void {
+-                    $search->where('no', 'like', "%{$q}%");
+-                    $search->orWhere('name', 'like', "%{$q}%");
+-                    $search->orWhere('alias', 'like', "%{$q}%");
+-                });
+-            })
+-            ->orderBy('id')
+-            ->paginate(20)
+-            ->withQueryString();
+-
+-        $options = [];
+-
+-        $edit = $request->query('edit') ? Company::find($request->query('edit')) : null;
+-
+-        return view('pages.merchandising-masters.masters-kind-company', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
++        return view('pages.merchandising-masters.masters-kind-company');
+     }
+ 
+-    public function store(Request $request): RedirectResponse
++    public function getdata(Request $request)
+     {
+-        Company::create($this->validated($request->all()));
++        if ($request->ajax()) {
++            $canEdit = auth()->user()->canScreen(screen_for('Merchandising-Masters/masters-kind-company'), 'edit');
++
++            return DataTables::of(Company::query())
++                ->editColumn('is_active', function ($row) {
++                    return $row->is_active ? 'Yes' : 'No';
++                })
++                ->addColumn('action', function ($row) use ($canEdit) {
++                    if (! $canEdit) {
++                        return '';
++                    }
++
++                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++
++                    $statusBtn = '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
++                        . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
++
++                    $deleteBtn = '<form action="' . route('merchandising-masters.masters-kind-company.distroy', $row->id) . '" method="POST" class="in delete-form">
++                        ' . csrf_field() . method_field('DELETE') . '
++                        <button type="submit" style="background:#b91c1c">Delete</button>
++                    </form>';
++
++                    return $editBtn . $statusBtn . $deleteBtn;
++                })
++                ->rawColumns(['action'])
++                ->make(true);
++        }
++    }
+ 
+-        return back()->with('ok', 'Saved.');
++    public function store(Request $request)
++    {
++        $request->validate([
++            'no' => 'required|string|max:255|unique:companies,no',
++            'name' => 'required|string|max:255',
++            'alias' => 'nullable|string|max:255',
++            'is_active' => 'nullable|boolean',
++        ]);
++
++        try {
++            DB::beginTransaction();
++
++            Company::create([
++                'no' => $request->no,
++                'name' => $request->name,
++                'alias' => $request->alias,
++                'is_active' => $request->is_active ?? 1,
++            ]);
++
++            DB::commit();
++            return response()->json(['success' => true, 'message' => 'Company Created Successfully!']);
++        } catch (\Exception $e) {
++            DB::rollBack();
++            report($e);
++            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
++        }
+     }
+ 
+-    public function update(Request $request): RedirectResponse
++    public function edit($id)
+     {
+-        $row = Company::findOrFail($request->route('id'));
+-        $row->update($this->validated($request->all(), $row->id));
++        $edit = Company::findOrFail($id);
+ 
+-        return redirect($request->route('back'))->with('ok', 'Changes saved.');
++        return view('pages.merchandising-masters.company-form', compact('edit'));
+     }
+ 
+-    public function destroy(Request $request): RedirectResponse
++    public function update(Request $request, $id)
+     {
+-        $row = Company::findOrFail($request->route('id'));
++        $find = Company::find($id);
++
++        if (! $find) {
++            return response()->json(['success' => false, 'message' => 'Company not found!'], 404);
++        }
++
++        $request->validate([
++            'no' => 'required|string|max:255|unique:companies,no,' . $find->id,
++            'name' => 'required|string|max:255',
++            'alias' => 'nullable|string|max:255',
++            'is_active' => 'nullable|boolean',
++        ]);
+ 
+         try {
+-            $row->delete();
+-        } catch (QueryException) {
+-            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
++            DB::beginTransaction();
++
++            $find->update([
++                'no' => $request->no,
++                'name' => $request->name,
++                'alias' => $request->alias,
++                'is_active' => $request->is_active ?? $find->is_active,
++            ]);
++
++            DB::commit();
++            return response()->json(['success' => true, 'message' => 'Company Updated Successfully!']);
++        } catch (\Exception $e) {
++            DB::rollBack();
++            report($e);
++            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
++        }
++    }
++
++    public function statusUpdate($id)
++    {
++        $find = Company::find($id);
++
++        if (! $find) {
++            return response()->json(['success' => false, 'message' => 'Company not found!'], 404);
+         }
+ 
+-        return back()->with('ok', 'Deleted.');
++        $find->update(['is_active' => ! $find->is_active]);
++
++        return response()->json(['success' => true, 'message' => 'Status Updated Successfully!']);
+     }
+ 
+-    public function template(Request $request): StreamedResponse
++    public function distroy($id)
+     {
+-        $headers = ['no', 'name', 'alias', 'is_active'];
++        $find = Company::find($id);
+ 
+-        return response()->streamDownload(function () use ($headers): void {
+-            echo implode(',', $headers)."\n";
++        if (! $find) {
++            return back()->withErrors('Company not found!');
++        }
++
++        try {
++            $find->delete();
++        } catch (\Exception $e) {
++            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
++        }
++
++        return redirect()->route('merchandising-masters.masters-kind-company.index')->with('ok', 'Company Deleted Successfully!');
++    }
++
++    public function template()
++    {
++        return response()->streamDownload(function () {
++            echo "no,name,alias,is_active\n";
+         }, 'companies.csv');
+     }
+ 
+-    public function import(Request $request): RedirectResponse
++    public function import(Request $request)
+     {
+         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
+ 
+         $handle = fopen($request->file('file')->getRealPath(), 'r');
+-        $headers = array_map(fn (string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
++        $headers = array_map(fn ($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+ 
+-        DB::transaction(function () use ($handle, $headers): void {
++        DB::transaction(function () use ($handle, $headers) {
+             $line = 1;
++
+             while (($cells = fgetcsv($handle, escape: '')) !== false) {
+                 $line++;
++
+                 if (count($cells) !== count($headers)) {
+                     continue;
+                 }
+ 
+-                $row = array_combine($headers, $cells);
+-
+-                try {
+-                    Company::create($this->validated($row));
+-                } catch (ValidationException $exception) {
+-                    throw ValidationException::withMessages(['file' => "Line {$line}: ".$exception->getMessage()]);
++                $validator = Validator::make(array_combine($headers, $cells), [
++                    'no' => 'required|string|max:255|unique:companies,no',
++                    'name' => 'required|string|max:255',
++                    'alias' => 'nullable|string|max:255',
++                    'is_active' => 'nullable|boolean',
++                ]);
++
++                if ($validator->fails()) {
++                    throw \Illuminate\Validation\ValidationException::withMessages([
++                        'file' => "Line {$line}: " . $validator->errors()->first(),
++                    ]);
+                 }
++
++                Company::create($validator->validated());
+             }
+         });
++
+         fclose($handle);
+ 
+         return back()->with('ok', 'Imported.');
+     }
+-
+-    private function validated(array $input, ?int $id = null): array
+-    {
+-        return Validator::make($input, [
+-            'no' => ['required', 'string', 'max:255', Rule::unique('companies', 'no')->ignore($id)],
+-            'name' => ['required', 'string', 'max:255'],
+-            'alias' => ['nullable', 'string', 'max:255'],
+-            'is_active' => ['nullable', 'boolean'],
+-        ], [], [
+-            'no' => 'Company No',
+-            'name' => 'Company Name',
+-            'alias' => 'Alias',
+-            'is_active' => 'Active',
+-        ])->validate();
+-    }
+ }
+diff --git a/resources/views/pages/merchandising-masters/company-form.blade.php b/resources/views/pages/merchandising-masters/company-form.blade.php
+new file mode 100644
+index 0000000..031301f
+--- /dev/null
++++ b/resources/views/pages/merchandising-masters/company-form.blade.php
+@@ -0,0 +1,32 @@
++<section class="md-card">
++    <h5>{{ $edit ? 'Edit' : 'Add' }} Company</h5>
++    <form id="companyForm" method="post" class="md-form"
++          action="/Merchandising-Masters/masters-kind-company/{{ $edit ? 'update/'.$edit->id : 'store' }}">
++        @csrf
++        @if ($edit) @method('PUT') @endif
++
++        <label>Company No *
++            <input type="text" name="no" value="{{ $edit?->no }}" required>
++        </label>
++
++        <label>Company Name *
++            <input type="text" name="name" value="{{ $edit?->name }}" required>
++        </label>
++
++        <label>Alias
++            <input type="text" name="alias" value="{{ $edit?->alias }}">
++        </label>
++
++        <label>Active
++            <select name="is_active">
++                <option value="1" @selected($edit?->is_active ?? true)>Yes</option>
++                <option value="0" @selected($edit && ! $edit->is_active)>No</option>
++            </select>
++        </label>
++
++        <div>
++            <button>{{ $edit ? 'Save changes' : 'Add' }}</button>
++            @if ($edit) <button type="button" id="cancelEdit">Cancel</button> @endif
++        </div>
++    </form>
++</section>
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-company.blade.php b/resources/views/pages/merchandising-masters/masters-kind-company.blade.php
+index 244d05d..d0fa4e7 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-company.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-company.blade.php
+@@ -50,8 +50,8 @@
+     .md th, .md td { padding: 8px; border-bottom: 1px solid #eef2f7; white-space: nowrap; }
+     .md form.in { display: inline; }
+ </style>
++@php($page = 'Merchandising-Masters/masters-kind-company')
+ @php($canEdit = auth()->user()->canScreen(screen_for($page), 'edit'))
+-@php($isSetupModalPage = false)
+ <main class="content md">
+     <nav class="md-card md-tabs">
+         <a href="/Merchandising-Masters/masters-kind-accholder" class="{{ $page === 'Merchandising-Masters/masters-kind-accholder' ? 'on' : '' }}">A/C Holder</a>
+@@ -74,109 +74,12 @@
+     @if (session('ok')) <div class="md-card" role="status" style="color:#047857">{{ session('ok') }}</div> @endif
+     @if ($errors->any()) <div class="md-card" role="alert" style="color:#b91c1c">{{ $errors->first() }}</div> @endif
+ 
++    <div class="md-card" id="msg" hidden></div>
++
+     @if ($canEdit)
+-        @if ($isSetupModalPage)
+-            <section class="md-card md-setup-actions">
+-                <button type="button" id="openSetupModal">{{ $edit ? 'Edit '.$def['title'] : 'Add '.$def['title'] }}</button>
+-            </section>
+-            <dialog class="md-setup-modal" id="setupModal" aria-labelledby="setupModalTitle">
+-                <section class="md-card">
+-                    <div class="md-setup-modal-heading">
+-                        <h5 id="setupModalTitle">{{ $edit ? 'Edit' : 'Add' }} {{ $def['title'] }}</h5>
+-                        <button type="button" class="md-setup-close" aria-label="Close" data-close-setup-modal>&times;</button>
+-                    </div>
+-                    <form method="post" class="md-form" action="/{{ $page }}{{ $edit ? '/'.$edit->id : '' }}">
+-                        @csrf
+-                        @if ($edit) @method('PUT') @endif
+-                        @foreach ($def['fields'] as $name => $f)
+-                            @php($value = old($name, $edit ? $edit->$name : ($f['type'] === 'bool' ? 1 : '')))
+-                            <label>{{ $f['label'] }}{{ $f['required'] ? ' *' : '' }}
+-                                @if ($f['type'] === 'bool')
+-                                    <select name="{{ $name }}"><option value="1" @selected($value)>Yes</option><option value="0" @selected(! $value)>No</option></select>
+-                                @elseif (isset($options[$name]))
+-                                    <select name="{{ $name }}" @required($f['required'])>
+-                                        <option value="">Select {{ $f['label'] }}</option>
+-                                        @foreach ($options[$name] as $id => $label)
+-                                            <option value="{{ $id }}" @selected((string) $value === (string) $id)>{{ $label }}</option>
+-                                        @endforeach
+-                                    </select>
+-                                @else
+-                                    <input type="{{ $f['type'] }}" name="{{ $name }}" value="{{ $value }}" @required($f['required']) @if ($f['type'] === 'number') step="any" @endif>
+-                                @endif
+-                            </label>
+-                        @endforeach
+-                        <div class="md-setup-modal-actions">
+-                            <button>{{ $edit ? 'Save changes' : 'Add' }}</button>
+-                            <button type="button" class="md-setup-cancel" data-close-setup-modal>Cancel</button>
+-                        </div>
+-                    </form>
+-                </section>
+-            </dialog>
+-            <style>
+-                .md-setup-actions { display: flex; justify-content: flex-end; padding: 8px 10px; margin-bottom: 8px; }
+-                .md-setup-actions button { padding: 6px 10px; font-size: 12px; }
+-                .md-setup-modal { width: min(760px, calc(100% - 32px)); max-width: none; padding: 0; border: 0; border-radius: 12px; color: #0f172a; }
+-                .md-setup-modal::backdrop { background: rgb(15 23 42 / 48%); backdrop-filter: blur(2px); }
+-                .md-setup-modal .md-card { margin: 0; overflow: visible; }
+-                .md-setup-modal-heading, .md-setup-modal-actions { display: flex; align-items: center; gap: 10px; }
+-                .md-setup-modal-heading { justify-content: space-between; margin-bottom: 16px; }
+-                .md-setup-modal-heading h5 { margin: 0; }
+-                .md-setup-modal .md-form { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+-                .md-setup-modal .md-setup-close { padding: 2px 9px; font-size: 22px; line-height: 1.2; }
+-                .md-setup-modal-actions { justify-content: flex-start; }
+-                .md-setup-modal-actions button { min-width: 74px; }
+-                .md-setup-modal .md-setup-cancel { background: #64748b; }
+-                .md table a.md-edit-btn { display: inline-block; margin-right: 4px; padding: 5px 10px; border-radius: 7px; background: #111; color: #fff; font-size: 12px; font-weight: 700; line-height: 1.4; text-decoration: none; }
+-                .md table a.md-edit-btn:hover { background: #000; }
+-                @media (max-width: 520px) { .md-setup-modal .md-form { grid-template-columns: 1fr; } }
+-            </style>
+-            <script>
+-                (() => {
+-                    const modal = document.getElementById('setupModal');
+-                    const openButton = document.getElementById('openSetupModal');
+-
+-                    if (!modal || !openButton) return;
+-
+-                    openButton.addEventListener('click', () => modal.showModal());
+-                    modal.querySelectorAll('[data-close-setup-modal]').forEach((button) => {
+-                        button.addEventListener('click', () => modal.close());
+-                    });
+-                    modal.addEventListener('click', (event) => {
+-                        if (event.target === modal) modal.close();
+-                    });
+-
+-                    @if ($edit || $errors->any())
+-                        modal.showModal();
+-                    @endif
+-                })();
+-            </script>
+-        @else
+-        <section class="md-card">
+-            <h5>{{ $edit ? 'Edit' : 'Add' }} {{ $def['title'] }}</h5>
+-            <form method="post" class="md-form" action="/{{ $page }}{{ $edit ? '/'.$edit->id : '' }}">
+-                @csrf
+-                @if ($edit) @method('PUT') @endif
+-                @foreach ($def['fields'] as $name => $f)
+-                    @php($value = old($name, $edit ? $edit->$name : ($f['type'] === 'bool' ? 1 : '')))
+-                    <label>{{ $f['label'] }}{{ $f['required'] ? ' *' : '' }}
+-                        @if ($f['type'] === 'bool')
+-                            <select name="{{ $name }}"><option value="1" @selected($value)>Yes</option><option value="0" @selected(! $value)>No</option></select>
+-                        @elseif (isset($options[$name]))
+-                            <select name="{{ $name }}" @required($f['required'])>
+-                                <option value="">—</option>
+-                                @foreach ($options[$name] as $id => $label)
+-                                    <option value="{{ $id }}" @selected((string) $value === (string) $id)>{{ $label }}</option>
+-                                @endforeach
+-                            </select>
+-                        @else
+-                            <input type="{{ $f['type'] }}" name="{{ $name }}" value="{{ $value }}" @required($f['required']) @if ($f['type'] === 'number') step="any" @endif>
+-                        @endif
+-                    </label>
+-                @endforeach
+-                <div><button>{{ $edit ? 'Save changes' : 'Add' }}</button> @if ($edit) <a href="/{{ $page }}">Cancel</a> @endif</div>
+-            </form>
+-        </section>
+-        @endif
++        <div id="companyFormBox">
++            @include('pages.merchandising-masters.company-form', ['edit' => null])
++        </div>
+         <section class="md-card">
+             <a class="md-btn" href="/{{ $page }}/template">Download template</a>
+             <form method="post" action="/{{ $page }}/import" enctype="multipart/form-data" class="in">
+@@ -188,32 +91,11 @@
+     @endif
+ 
+     <section class="md-card">
+-        <form method="get" action="/{{ $page }}" style="max-width:320px"><input type="search" name="q" value="{{ $q }}" placeholder="Search..."></form>
+-        <table>
+-            <thead><tr><th>ID</th>@foreach ($def['fields'] as $f)<th>{{ $f['label'] }}</th>@endforeach<th>Actions</th></tr></thead>
+-            <tbody>
+-                @forelse ($rows as $row)
+-                    <tr>
+-                        <td>{{ $row->id }}</td>
+-                        @foreach ($def['fields'] as $name => $f)
+-                            <td>{{ $f['type'] === 'bool' ? ($row->$name ? 'Yes' : 'No') : (isset($options[$name]) ? ($options[$name][$row->$name] ?? '—') : $row->$name) }}</td>
+-                        @endforeach
+-                        <td>
+-                            @if ($canEdit)
+-                                <a class="{{ $isSetupModalPage ? 'md-edit-btn' : '' }}" href="/{{ $page }}?edit={{ $row->id }}">Edit</a>
+-                                <form method="post" action="/{{ $page }}/{{ $row->id }}" class="in" onsubmit="return confirm('Delete korben?')">@csrf @method('DELETE')<button style="background:#b91c1c">Delete</button></form>
+-                            @endif
+-                        </td>
+-                    </tr>
+-                @empty
+-                    <tr><td colspan="{{ count($def['fields']) + 2 }}">Kono record nei.</td></tr>
+-                @endforelse
+-            </tbody>
++        <table id="companyTable" style="width:100%">
++            <thead>
++                <tr><th>ID</th><th>Company No</th><th>Company Name</th><th>Alias</th><th>Active</th><th>Actions</th></tr>
++            </thead>
+         </table>
+-        <p>Total {{ $rows->total() }} records · Page {{ $rows->currentPage() }} / {{ $rows->lastPage() }}
+-            @if ($rows->previousPageUrl()) <a href="{{ $rows->previousPageUrl() }}">← Previous</a> @endif
+-            @if ($rows->hasMorePages()) <a href="{{ $rows->nextPageUrl() }}">Next →</a> @endif
+-        </p>
+     </section>
+ </main>
+ 
+@@ -229,4 +111,90 @@
+ @verbatim
+ <script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+ @endverbatim
++<link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
++<style>
++    .md .dataTables_wrapper input, .md .dataTables_wrapper select { width: auto; }
++    .md .dataTables_wrapper { font-size: 13px; }
++</style>
++<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
++<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
++<script>
++$(function () {
++    var baseUrl = '/Merchandising-Masters/masters-kind-company';
++    var token = '{{ csrf_token() }}';
++    var blankForm = $('#companyFormBox').html();
++
++    var table = $('#companyTable').DataTable({
++        processing: true,
++        serverSide: true,
++        pageLength: 20,
++        ajax: '{{ route('merchandising-masters.masters-kind-company.getdata') }}',
++        columns: [
++            { data: 'id', name: 'id' },
++            { data: 'no', name: 'no' },
++            { data: 'name', name: 'name' },
++            { data: 'alias', name: 'alias', defaultContent: '' },
++            { data: 'is_active', name: 'is_active', searchable: false },
++            { data: 'action', name: 'action', orderable: false, searchable: false }
++        ]
++    });
++
++    function showMessage(text, ok) {
++        $('#msg').text(text).css('color', ok ? '#047857' : '#b91c1c').prop('hidden', false);
++    }
++
++    function showError(xhr) {
++        var errors = xhr.responseJSON && xhr.responseJSON.errors;
++        var message = errors ? Object.values(errors)[0][0] : (xhr.responseJSON && xhr.responseJSON.message);
++        showMessage(message || 'Something went wrong!', false);
++    }
++
++    // Add + Update
++    $(document).on('submit', '#companyForm', function (e) {
++        e.preventDefault();
++
++        $.ajax({
++            url: this.getAttribute('action'),
++            type: 'POST',
++            data: $(this).serialize(),
++            dataType: 'json',
++            success: function (response) {
++                $('#companyFormBox').html(blankForm);
++                table.ajax.reload(null, false);
++                showMessage(response.message, true);
++            },
++            error: showError
++        });
++    });
++
++    $(document).on('click', '.edit', function () {
++        $.get(baseUrl + '/edit/' + $(this).data('id'), function (html) {
++            $('#companyFormBox').html(html);
++            window.scrollTo(0, 0);
++        });
++    });
++
++    $(document).on('click', '#cancelEdit', function () {
++        $('#companyFormBox').html(blankForm);
++    });
++
++    $(document).on('click', '.status-toggle', function () {
++        $.ajax({
++            url: baseUrl + '/status/' + $(this).data('id'),
++            type: 'PUT',
++            data: { _token: token },
++            dataType: 'json',
++            success: function (response) {
++                table.ajax.reload(null, false);
++                showMessage(response.message, true);
++            },
++            error: showError
++        });
++    });
++
++    $(document).on('submit', '.delete-form', function () {
++        return confirm('Delete korben?');
++    });
++});
++</script>
+ @endsection
+diff --git a/routes/web.php b/routes/web.php
+index c06a331..526bcd3 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -277,12 +277,15 @@
+         Route::post('/masters-kind-buyerdept', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'store'])->defaults('page', 'Merchandising-Masters/masters-kind-buyerdept')->name('masters-kind-buyerdept.store');
+         Route::put('/masters-kind-buyerdept/{id}', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'update'])->defaults('page', 'Merchandising-Masters/masters-kind-buyerdept')->defaults('back', '/Merchandising-Masters/masters-kind-buyerdept')->name('masters-kind-buyerdept.update');
+         Route::delete('/masters-kind-buyerdept/{id}', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'destroy'])->defaults('page', 'Merchandising-Masters/masters-kind-buyerdept')->name('masters-kind-buyerdept.destroy');
+-        Route::get('/masters-kind-company', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'index'])->defaults('page', 'Merchandising-Masters/masters-kind-company')->name('masters-kind-company.index');
+-        Route::get('/masters-kind-company/template', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'template'])->defaults('page', 'Merchandising-Masters/masters-kind-company')->name('masters-kind-company.template');
+-        Route::post('/masters-kind-company/import', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'import'])->defaults('page', 'Merchandising-Masters/masters-kind-company')->name('masters-kind-company.import');
+-        Route::post('/masters-kind-company', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'store'])->defaults('page', 'Merchandising-Masters/masters-kind-company')->name('masters-kind-company.store');
+-        Route::put('/masters-kind-company/{id}', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'update'])->defaults('page', 'Merchandising-Masters/masters-kind-company')->defaults('back', '/Merchandising-Masters/masters-kind-company')->name('masters-kind-company.update');
+-        Route::delete('/masters-kind-company/{id}', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'destroy'])->defaults('page', 'Merchandising-Masters/masters-kind-company')->name('masters-kind-company.destroy');
++        Route::get('/masters-kind-company', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'index'])->name('masters-kind-company.index');
++        Route::get('/masters-kind-company/getdata', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'getdata'])->name('masters-kind-company.getdata');
++        Route::get('/masters-kind-company/template', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'template'])->name('masters-kind-company.template');
++        Route::post('/masters-kind-company/import', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'import'])->name('masters-kind-company.import');
++        Route::post('/masters-kind-company/store', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'store'])->name('masters-kind-company.store');
++        Route::get('/masters-kind-company/edit/{id}', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'edit'])->name('masters-kind-company.edit');
++        Route::put('/masters-kind-company/update/{id}', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'update'])->name('masters-kind-company.update');
++        Route::put('/masters-kind-company/status/{id}', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'statusUpdate'])->name('masters-kind-company.status');
++        Route::delete('/masters-kind-company/distroy/{id}', [\App\Http\Controllers\MerchandisingMasters\CompanyController::class, 'distroy'])->name('masters-kind-company.distroy');
+         Route::get('/masters-kind-currency', [\App\Http\Controllers\MerchandisingMasters\CurrencyController::class, 'index'])->defaults('page', 'Merchandising-Masters/masters-kind-currency')->name('masters-kind-currency.index');
+         Route::get('/masters-kind-currency/template', [\App\Http\Controllers\MerchandisingMasters\CurrencyController::class, 'template'])->defaults('page', 'Merchandising-Masters/masters-kind-currency')->name('masters-kind-currency.template');
+         Route::post('/masters-kind-currency/import', [\App\Http\Controllers\MerchandisingMasters\CurrencyController::class, 'import'])->defaults('page', 'Merchandising-Masters/masters-kind-currency')->name('masters-kind-currency.import');
