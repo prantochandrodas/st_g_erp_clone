@@ -1,0 +1,1596 @@
+diff --git a/app/Http/Controllers/MerchandisingMasters/OrderProcessController.php b/app/Http/Controllers/MerchandisingMasters/OrderProcessController.php
+index 9b7c2a1..8421b2b 100644
+--- a/app/Http/Controllers/MerchandisingMasters/OrderProcessController.php
++++ b/app/Http/Controllers/MerchandisingMasters/OrderProcessController.php
+@@ -4,146 +4,184 @@
+ 
+ use App\Http\Controllers\Controller;
+ use App\Models\OrderProcess;
+-use Illuminate\Database\QueryException;
+-use Illuminate\Http\RedirectResponse;
+ use Illuminate\Http\Request;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+-use Illuminate\Validation\Rule;
+-use Illuminate\Validation\ValidationException;
+-use Illuminate\View\View;
+-use Symfony\Component\HttpFoundation\StreamedResponse;
++use Yajra\DataTables\Facades\DataTables;
+ 
+ class OrderProcessController extends Controller
+ {
+-    private const DEFINITION = [
+-        'table' => 'order_processes',
+-        'model' => 'OrderProcess',
+-        'title' => 'Order Process',
+-        'children' => [
+-        ],
+-        'fields' => [
+-            'no' => [
+-                'label' => 'Process No',
+-                'type' => 'text',
+-                'required' => true,
+-                'options' => null,
+-            ],
+-            'name' => [
+-                'label' => 'Order Process',
+-                'type' => 'text',
+-                'required' => true,
+-                'options' => null,
+-            ],
+-            'is_active' => [
+-                'label' => 'Active',
+-                'type' => 'bool',
+-                'required' => false,
+-                'options' => null,
+-            ],
+-        ],
+-    ];
+-
+-    public function index(Request $request): View
++    public function index()
+     {
+-        $page = 'Merchandising-Masters/masters-kind-orderprocess';
+-        $def = self::DEFINITION;
+-        $q = trim((string) $request->query('q', ''));
+-
+-        $rows = OrderProcess::query()
+-            ->when($q !== '', function ($query) use ($q): void {
+-                $query->where(function ($search) use ($q): void {
+-                    $search->where('no', 'like', "%{$q}%");
+-                    $search->orWhere('name', 'like', "%{$q}%");
+-                });
+-            })
+-            ->orderBy('id')
+-            ->paginate(20)
+-            ->withQueryString();
+-
+-        $options = [];
+-
+-        $edit = $request->query('edit') ? OrderProcess::find($request->query('edit')) : null;
+-
+-        return view('pages.merchandising-masters.masters-kind-orderprocess', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
++        return view('pages.merchandising-masters.masters-kind-orderprocess');
+     }
+ 
+-    public function store(Request $request): RedirectResponse
++    public function getdata(Request $request)
+     {
+-        OrderProcess::create($this->validated($request->all()));
++        if ($request->ajax()) {
++
++            return DataTables::of(OrderProcess::query())
++                ->editColumn('is_active', function ($row) {
++                    return $row->is_active ? 'Yes' : 'No';
++                })
++                ->addColumn('action', function ($row) {
++                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++
++                    $statusBtn = '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
++                        . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
++
++                    $deleteBtn = '<form action="' . route('merchandising-masters.masters-kind-orderprocess.distroy', $row->id) . '" method="POST" class="in delete-form">
++                        ' . csrf_field() . method_field('DELETE') . '
++                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
++                    </form>';
++
++                    return $editBtn . $statusBtn . $deleteBtn;
++                })
++                ->rawColumns(['action'])
++                ->make(true);
++        }
++    }
++
++    public function store(Request $request)
++    {
++        $request->validate([
++            'no' => 'required|string|max:255|unique:order_processes,no',
++            'name' => 'required|string|max:255',
++            'is_active' => 'nullable|boolean',
++        ]);
+ 
+-        return back()->with('ok', 'Saved.');
++        try {
++            DB::beginTransaction();
++
++            OrderProcess::create([
++                'no' => $request->no,
++                'name' => $request->name,
++                'is_active' => $request->is_active ?? 1,
++            ]);
++
++            DB::commit();
++            return response()->json(['success' => true, 'message' => 'Order Process Created Successfully!']);
++        } catch (\Exception $e) {
++            DB::rollBack();
++            report($e);
++            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
++        }
+     }
+ 
+-    public function update(Request $request): RedirectResponse
++    public function edit($id)
+     {
+-        $row = OrderProcess::findOrFail($request->route('id'));
+-        $row->update($this->validated($request->all(), $row->id));
++        $edit = OrderProcess::findOrFail($id);
+ 
+-        return redirect($request->route('back'))->with('ok', 'Changes saved.');
++        return view('pages.merchandising-masters.orderprocess-form', compact('edit'));
+     }
+ 
+-    public function destroy(Request $request): RedirectResponse
++    public function update(Request $request, $id)
+     {
+-        $row = OrderProcess::findOrFail($request->route('id'));
++        $find = OrderProcess::find($id);
++
++        if (! $find) {
++            return response()->json(['success' => false, 'message' => 'Order Process not found!'], 404);
++        }
++
++        $request->validate([
++            'no' => 'required|string|max:255|unique:order_processes,no,' . $find->id,
++            'name' => 'required|string|max:255',
++            'is_active' => 'nullable|boolean',
++        ]);
+ 
+         try {
+-            $row->delete();
+-        } catch (QueryException) {
+-            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
++            DB::beginTransaction();
++
++            $find->update([
++                'no' => $request->no,
++                'name' => $request->name,
++                'is_active' => $request->is_active ?? $find->is_active,
++            ]);
++
++            DB::commit();
++            return response()->json(['success' => true, 'message' => 'Order Process Updated Successfully!']);
++        } catch (\Exception $e) {
++            DB::rollBack();
++            report($e);
++            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
++        }
++    }
++
++    public function statusUpdate($id)
++    {
++        $find = OrderProcess::find($id);
++
++        if (! $find) {
++            return response()->json(['success' => false, 'message' => 'Order Process not found!'], 404);
+         }
+ 
+-        return back()->with('ok', 'Deleted.');
++        $find->update(['is_active' => ! $find->is_active]);
++
++        return response()->json(['success' => true, 'message' => 'Status Updated Successfully!']);
+     }
+ 
+-    public function template(Request $request): StreamedResponse
++    public function distroy($id)
+     {
+-        $headers = ['no', 'name', 'is_active'];
++        $find = OrderProcess::find($id);
+ 
+-        return response()->streamDownload(function () use ($headers): void {
+-            echo implode(',', $headers)."\n";
++        if (! $find) {
++            return response()->json(['success' => false, 'message' => 'Order Process not found!'], 404);
++        }
++
++        try {
++            $find->delete();
++        } catch (\Exception $e) {
++            report($e);
++            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
++        }
++
++        return response()->json(['success' => true, 'message' => 'Order Process Deleted Successfully!']);
++    }
++
++    public function template()
++    {
++        return response()->streamDownload(function () {
++            echo "no,name,is_active\n";
+         }, 'order_processes.csv');
+     }
+ 
+-    public function import(Request $request): RedirectResponse
++    public function import(Request $request)
+     {
+         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
+ 
+         $handle = fopen($request->file('file')->getRealPath(), 'r');
+-        $headers = array_map(fn (string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
++        $headers = array_map(fn($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+ 
+-        DB::transaction(function () use ($handle, $headers): void {
++        DB::transaction(function () use ($handle, $headers) {
+             $line = 1;
++
+             while (($cells = fgetcsv($handle, escape: '')) !== false) {
+                 $line++;
++
+                 if (count($cells) !== count($headers)) {
+                     continue;
+                 }
+ 
+                 $row = array_combine($headers, $cells);
+ 
+-                try {
+-                    OrderProcess::create($this->validated($row));
+-                } catch (ValidationException $exception) {
+-                    throw ValidationException::withMessages(['file' => "Line {$line}: ".$exception->getMessage()]);
++                $validator = Validator::make($row, [
++                    'no' => 'required|string|max:255|unique:order_processes,no',
++                    'name' => 'required|string|max:255',
++                    'is_active' => 'nullable|boolean',
++                ]);
++
++                if ($validator->fails()) {
++                    throw \Illuminate\Validation\ValidationException::withMessages([
++                        'file' => "Line {$line}: " . $validator->errors()->first(),
++                    ]);
+                 }
++
++                OrderProcess::create($validator->validated());
+             }
+         });
++
+         fclose($handle);
+ 
+         return back()->with('ok', 'Imported.');
+     }
+-
+-    private function validated(array $input, ?int $id = null): array
+-    {
+-        return Validator::make($input, [
+-            'no' => ['required', 'string', 'max:255', Rule::unique('order_processes', 'no')->ignore($id)],
+-            'name' => ['required', 'string', 'max:255'],
+-            'is_active' => ['nullable', 'boolean'],
+-        ], [], [
+-            'no' => 'Process No',
+-            'name' => 'Order Process',
+-            'is_active' => 'Active',
+-        ])->validate();
+-    }
+ }
+diff --git a/app/Http/Controllers/MerchandisingMasters/WashProcessController.php b/app/Http/Controllers/MerchandisingMasters/WashProcessController.php
+index 180a257..3d7e740 100644
+--- a/app/Http/Controllers/MerchandisingMasters/WashProcessController.php
++++ b/app/Http/Controllers/MerchandisingMasters/WashProcessController.php
+@@ -4,146 +4,184 @@
+ 
+ use App\Http\Controllers\Controller;
+ use App\Models\WashProcess;
+-use Illuminate\Database\QueryException;
+-use Illuminate\Http\RedirectResponse;
+ use Illuminate\Http\Request;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+-use Illuminate\Validation\Rule;
+-use Illuminate\Validation\ValidationException;
+-use Illuminate\View\View;
+-use Symfony\Component\HttpFoundation\StreamedResponse;
++use Yajra\DataTables\Facades\DataTables;
+ 
+ class WashProcessController extends Controller
+ {
+-    private const DEFINITION = [
+-        'table' => 'wash_processes',
+-        'model' => 'WashProcess',
+-        'title' => 'Wash Process',
+-        'children' => [
+-        ],
+-        'fields' => [
+-            'no' => [
+-                'label' => 'Wash No',
+-                'type' => 'text',
+-                'required' => true,
+-                'options' => null,
+-            ],
+-            'name' => [
+-                'label' => 'Wash Process',
+-                'type' => 'text',
+-                'required' => true,
+-                'options' => null,
+-            ],
+-            'is_active' => [
+-                'label' => 'Active',
+-                'type' => 'bool',
+-                'required' => false,
+-                'options' => null,
+-            ],
+-        ],
+-    ];
+-
+-    public function index(Request $request): View
++    public function index()
+     {
+-        $page = 'Merchandising-Masters/masters-kind-washprocess';
+-        $def = self::DEFINITION;
+-        $q = trim((string) $request->query('q', ''));
+-
+-        $rows = WashProcess::query()
+-            ->when($q !== '', function ($query) use ($q): void {
+-                $query->where(function ($search) use ($q): void {
+-                    $search->where('no', 'like', "%{$q}%");
+-                    $search->orWhere('name', 'like', "%{$q}%");
+-                });
+-            })
+-            ->orderBy('id')
+-            ->paginate(20)
+-            ->withQueryString();
+-
+-        $options = [];
+-
+-        $edit = $request->query('edit') ? WashProcess::find($request->query('edit')) : null;
+-
+-        return view('pages.merchandising-masters.masters-kind-washprocess', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
++        return view('pages.merchandising-masters.masters-kind-washprocess');
+     }
+ 
+-    public function store(Request $request): RedirectResponse
++    public function getdata(Request $request)
+     {
+-        WashProcess::create($this->validated($request->all()));
++        if ($request->ajax()) {
++
++            return DataTables::of(WashProcess::query())
++                ->editColumn('is_active', function ($row) {
++                    return $row->is_active ? 'Yes' : 'No';
++                })
++                ->addColumn('action', function ($row) {
++                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++
++                    $statusBtn = '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
++                        . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
++
++                    $deleteBtn = '<form action="' . route('merchandising-masters.masters-kind-washprocess.distroy', $row->id) . '" method="POST" class="in delete-form">
++                        ' . csrf_field() . method_field('DELETE') . '
++                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
++                    </form>';
++
++                    return $editBtn . $statusBtn . $deleteBtn;
++                })
++                ->rawColumns(['action'])
++                ->make(true);
++        }
++    }
++
++    public function store(Request $request)
++    {
++        $request->validate([
++            'no' => 'required|string|max:255|unique:wash_processes,no',
++            'name' => 'required|string|max:255',
++            'is_active' => 'nullable|boolean',
++        ]);
+ 
+-        return back()->with('ok', 'Saved.');
++        try {
++            DB::beginTransaction();
++
++            WashProcess::create([
++                'no' => $request->no,
++                'name' => $request->name,
++                'is_active' => $request->is_active ?? 1,
++            ]);
++
++            DB::commit();
++            return response()->json(['success' => true, 'message' => 'Wash Process Created Successfully!']);
++        } catch (\Exception $e) {
++            DB::rollBack();
++            report($e);
++            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
++        }
+     }
+ 
+-    public function update(Request $request): RedirectResponse
++    public function edit($id)
+     {
+-        $row = WashProcess::findOrFail($request->route('id'));
+-        $row->update($this->validated($request->all(), $row->id));
++        $edit = WashProcess::findOrFail($id);
+ 
+-        return redirect($request->route('back'))->with('ok', 'Changes saved.');
++        return view('pages.merchandising-masters.washprocess-form', compact('edit'));
+     }
+ 
+-    public function destroy(Request $request): RedirectResponse
++    public function update(Request $request, $id)
+     {
+-        $row = WashProcess::findOrFail($request->route('id'));
++        $find = WashProcess::find($id);
++
++        if (! $find) {
++            return response()->json(['success' => false, 'message' => 'Wash Process not found!'], 404);
++        }
++
++        $request->validate([
++            'no' => 'required|string|max:255|unique:wash_processes,no,' . $find->id,
++            'name' => 'required|string|max:255',
++            'is_active' => 'nullable|boolean',
++        ]);
+ 
+         try {
+-            $row->delete();
+-        } catch (QueryException) {
+-            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
++            DB::beginTransaction();
++
++            $find->update([
++                'no' => $request->no,
++                'name' => $request->name,
++                'is_active' => $request->is_active ?? $find->is_active,
++            ]);
++
++            DB::commit();
++            return response()->json(['success' => true, 'message' => 'Wash Process Updated Successfully!']);
++        } catch (\Exception $e) {
++            DB::rollBack();
++            report($e);
++            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
++        }
++    }
++
++    public function statusUpdate($id)
++    {
++        $find = WashProcess::find($id);
++
++        if (! $find) {
++            return response()->json(['success' => false, 'message' => 'Wash Process not found!'], 404);
+         }
+ 
+-        return back()->with('ok', 'Deleted.');
++        $find->update(['is_active' => ! $find->is_active]);
++
++        return response()->json(['success' => true, 'message' => 'Status Updated Successfully!']);
+     }
+ 
+-    public function template(Request $request): StreamedResponse
++    public function distroy($id)
+     {
+-        $headers = ['no', 'name', 'is_active'];
++        $find = WashProcess::find($id);
+ 
+-        return response()->streamDownload(function () use ($headers): void {
+-            echo implode(',', $headers)."\n";
++        if (! $find) {
++            return response()->json(['success' => false, 'message' => 'Wash Process not found!'], 404);
++        }
++
++        try {
++            $find->delete();
++        } catch (\Exception $e) {
++            report($e);
++            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
++        }
++
++        return response()->json(['success' => true, 'message' => 'Wash Process Deleted Successfully!']);
++    }
++
++    public function template()
++    {
++        return response()->streamDownload(function () {
++            echo "no,name,is_active\n";
+         }, 'wash_processes.csv');
+     }
+ 
+-    public function import(Request $request): RedirectResponse
++    public function import(Request $request)
+     {
+         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
+ 
+         $handle = fopen($request->file('file')->getRealPath(), 'r');
+-        $headers = array_map(fn (string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
++        $headers = array_map(fn($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+ 
+-        DB::transaction(function () use ($handle, $headers): void {
++        DB::transaction(function () use ($handle, $headers) {
+             $line = 1;
++
+             while (($cells = fgetcsv($handle, escape: '')) !== false) {
+                 $line++;
++
+                 if (count($cells) !== count($headers)) {
+                     continue;
+                 }
+ 
+                 $row = array_combine($headers, $cells);
+ 
+-                try {
+-                    WashProcess::create($this->validated($row));
+-                } catch (ValidationException $exception) {
+-                    throw ValidationException::withMessages(['file' => "Line {$line}: ".$exception->getMessage()]);
++                $validator = Validator::make($row, [
++                    'no' => 'required|string|max:255|unique:wash_processes,no',
++                    'name' => 'required|string|max:255',
++                    'is_active' => 'nullable|boolean',
++                ]);
++
++                if ($validator->fails()) {
++                    throw \Illuminate\Validation\ValidationException::withMessages([
++                        'file' => "Line {$line}: " . $validator->errors()->first(),
++                    ]);
+                 }
++
++                WashProcess::create($validator->validated());
+             }
+         });
++
+         fclose($handle);
+ 
+         return back()->with('ok', 'Imported.');
+     }
+-
+-    private function validated(array $input, ?int $id = null): array
+-    {
+-        return Validator::make($input, [
+-            'no' => ['required', 'string', 'max:255', Rule::unique('wash_processes', 'no')->ignore($id)],
+-            'name' => ['required', 'string', 'max:255'],
+-            'is_active' => ['nullable', 'boolean'],
+-        ], [], [
+-            'no' => 'Wash No',
+-            'name' => 'Wash Process',
+-            'is_active' => 'Active',
+-        ])->validate();
+-    }
+ }
+diff --git a/app/Models/OrderProcess.php b/app/Models/OrderProcess.php
+index c9133a8..1b85e09 100644
+--- a/app/Models/OrderProcess.php
++++ b/app/Models/OrderProcess.php
+@@ -2,9 +2,12 @@
+ 
+ namespace App\Models;
+ 
++use App\Models\Concerns\TracksUser;
+ use Illuminate\Database\Eloquent\Model;
+ 
+ class OrderProcess extends Model
+ {
++    use TracksUser;
++
+     protected $guarded = [];
+ }
+diff --git a/app/Models/WashProcess.php b/app/Models/WashProcess.php
+index 172f14a..221c755 100644
+--- a/app/Models/WashProcess.php
++++ b/app/Models/WashProcess.php
+@@ -2,9 +2,12 @@
+ 
+ namespace App\Models;
+ 
++use App\Models\Concerns\TracksUser;
+ use Illuminate\Database\Eloquent\Model;
+ 
+ class WashProcess extends Model
+ {
++    use TracksUser;
++
+     protected $guarded = [];
+ }
+diff --git a/database/migrations/2026_12_28_000004_add_user_columns_to_process_tables.php b/database/migrations/2026_12_28_000004_add_user_columns_to_process_tables.php
+new file mode 100644
+index 0000000..49716a0
+--- /dev/null
++++ b/database/migrations/2026_12_28_000004_add_user_columns_to_process_tables.php
+@@ -0,0 +1,30 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    private array $tables = ['order_processes', 'wash_processes'];
++
++    public function up(): void
++    {
++        foreach ($this->tables as $name) {
++            Schema::table($name, function (Blueprint $table) {
++                $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
++                $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
++            });
++        }
++    }
++
++    public function down(): void
++    {
++        foreach ($this->tables as $name) {
++            Schema::table($name, function (Blueprint $table) {
++                $table->dropConstrainedForeignId('created_by');
++                $table->dropConstrainedForeignId('updated_by');
++            });
++        }
++    }
++};
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-orderprocess.blade.php b/resources/views/pages/merchandising-masters/masters-kind-orderprocess.blade.php
+index 1393762..28adfc4 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-orderprocess.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-orderprocess.blade.php
+@@ -1,232 +1,192 @@
+ @extends('layouts.app')
+ 
+-@section('title')
+-@verbatim
+-Master Data Setup — Order Process · ST G-ERP
+-@endverbatim
+-@endsection
++@section('title', 'Master Data Setup — Order Process · ST G-ERP')
++@section('heading', 'Master Data Setup — Order Process')
+ 
+-@section('head')
+-@verbatim
+-<link href="/assets/vendor/bootstrap/bootstrap-grid.min.css" rel="stylesheet"/>
+-<link href="/assets/vendor/bootstrap/bootstrap-utilities.min.css" rel="stylesheet"/>
+-<link href="/assets/css/app.css" rel="stylesheet"/>
+-<link href="/assets/css/report-premium.css" rel="stylesheet"/>
+-<link href="/assets/css/sec-reports.css" rel="stylesheet"/>
+-<link href="/assets/css/dash-pro.css" rel="stylesheet"/>
+-<link href="/assets/css/premium-ui.css" rel="stylesheet"/>
+-<link href="/assets/css/apple.css" rel="stylesheet"/>
+-<link href="/assets/css/studio.css" rel="stylesheet"/>
+-<link href="/assets/css/entry-clean.css" rel="stylesheet"/>
+-<link href="/assets/css/entry-pop.css" rel="stylesheet"/>
+-<link href="/assets/css/date-nav.css" rel="stylesheet"/>
+-<link href="/assets/css/theme.css" rel="stylesheet"/>
+-<script src="/assets/js/theme.js"></script>
+-<script src="/assets/js/filter-keep.js"></script>
+-<link href="/assets/css/ref-theme.css" rel="stylesheet"/><link href="/assets/fa/css/all.min.css" rel="stylesheet"/><link href="/assets/css/chrome.css" rel="stylesheet"/><link rel="stylesheet" href="/assets/css/copyright-footer.css">
+-<link href="/assets/css/responsive.css" rel="stylesheet"/>
+-@endverbatim
+-@endsection
++@section('page')
++    @include('partials.masters-tabs')
+ 
+-@section('content')
+-@verbatim
+-<div class="main">
+-<header class="st-head no-print">
+-
+-
+-
+-<button aria-label="Menu" class="st-ic" id="stMenu" type="button"><i class="fa-solid fa-bars"></i></button><div class="st-badge"><i class="fa-solid fa-table-columns"></i></div><div class="st-title"><h1>Master Data Setup — Order Process</h1><small>Demo data · as of 22-Dec-2026</small></div><div class="st-dots"><button data-t="indigo" style="--c:#111" title="indigo" type="button"></button><button data-t="blue" style="--c:#1d4ed8" title="blue" type="button"></button><button data-t="navy" style="--c:#14284b" title="navy" type="button"></button><button data-t="emerald" style="--c:#166534" title="emerald" type="button"></button><button data-t="teal" style="--c:#0f766e" title="teal" type="button"></button><button data-t="rose" style="--c:#8b1c2c" title="rose" type="button"></button><button data-t="violet" style="--c:#5b21b6" title="violet" type="button"></button></div><button class="st-btn" id="stSearch" type="button"><i class="fa-solid fa-magnifying-glass"></i><span>Search</span><kbd>Ctrl</kbd><kbd>K</kbd></button><button aria-label="Full screen" class="st-ic box" id="stFull" type="button"><i class="fa-solid fa-expand"></i></button><div class="st-user"><i>SY</i><span><b>System Administrator</b><small>Admin</small></span></div><a class="st-btn" href="/Authentication/login"><i class="fa-solid fa-right-from-bracket"></i><span>Logout</span></a><button class="st-btn print" id="stPrint" type="button"><i class="fa-solid fa-print"></i><span>Print</span></button><button class="st-btn" id="stExport" type="button"><i class="fa-solid fa-file-excel"></i><span>Export Excel</span></button></header>
+-@endverbatim
+-<style>
+-    .md { padding: 14px; color: #0f172a; }
+-    .md-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px; margin-bottom: 12px; overflow-x: auto; }
+-    .md-tabs a { display: inline-block; padding: 6px 12px; margin: 2px; border-radius: 8px; background: #f1f5f9; color: #0f172a; text-decoration: none; font-size: 13px; }
+-    .md-tabs a.on { background: #4f46e5; color: #fff; }
+-    .md-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; align-items: end; }
+-    .md label { font-size: 12px; font-weight: 700; display: block; }
+-    .md input, .md select { width: 100%; min-height: 36px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 4px 8px; font-weight: 400; }
+-    .md button, .md .md-btn { border: 0; border-radius: 8px; background: #111; color: #fff; padding: 8px 14px; font-weight: 700; font-size: 13px; text-decoration: none; }
+-    .md table { width: 100%; font-size: 13px; }
+-    .md th, .md td { padding: 8px; border-bottom: 1px solid #eef2f7; white-space: nowrap; }
+-    .md form.in { display: inline; }
+-</style>
+-@php($canEdit = auth()->user()->canScreen(screen_for($page), 'edit'))
+-@php($isSetupModalPage = false)
+-<main class="content md">
+-    <nav class="md-card md-tabs">
+-        <a href="/Merchandising-Masters/masters-kind-accholder" class="{{ $page === 'Merchandising-Masters/masters-kind-accholder' ? 'on' : '' }}">A/C Holder</a>
+-        <a href="/Merchandising-Masters/masters-kind-pbuyer" class="{{ $page === 'Merchandising-Masters/masters-kind-pbuyer' ? 'on' : '' }}">Buyer</a>
+-        <a href="/Merchandising-Masters/masters-kind-buyerdept" class="{{ $page === 'Merchandising-Masters/masters-kind-buyerdept' ? 'on' : '' }}">Buyer Department</a>
+-        <a href="/Merchandising-Masters/masters-kind-company" class="{{ $page === 'Merchandising-Masters/masters-kind-company' ? 'on' : '' }}">Company</a>
+-        <a href="/Merchandising-Masters/masters-kind-currency" class="{{ $page === 'Merchandising-Masters/masters-kind-currency' ? 'on' : '' }}">Currency</a>
+-        <a href="/Merchandising-Masters/masters-kind-gmtitem" class="{{ $page === 'Merchandising-Masters/masters-kind-gmtitem' ? 'on' : '' }}">GMT Item</a>
+-        <a href="/Merchandising-Masters/masters-kind-localagent" class="{{ $page === 'Merchandising-Masters/masters-kind-localagent' ? 'on' : '' }}">Local Agent</a>
+-        <a href="/Merchandising-Masters/masters-kind-orderprocess" class="{{ $page === 'Merchandising-Masters/masters-kind-orderprocess' ? 'on' : '' }}">Order Process</a>
+-        <a href="/Merchandising-Masters/masters-kind-ordertype" class="{{ $page === 'Merchandising-Masters/masters-kind-ordertype' ? 'on' : '' }}">Order Type</a>
+-        <a href="/Merchandising-Masters/masters-kind-pack" class="{{ $page === 'Merchandising-Masters/masters-kind-pack' ? 'on' : '' }}">Pack Type</a>
+-        <a href="/Merchandising-Masters/masters-kind-payterm" class="{{ $page === 'Merchandising-Masters/masters-kind-payterm' ? 'on' : '' }}">Pay Term</a>
+-        <a href="/Merchandising-Masters/masters-kind-season" class="{{ $page === 'Merchandising-Masters/masters-kind-season' ? 'on' : '' }}">Season</a>
+-        <a href="/Merchandising-Masters/masters-kind-seasonyear" class="{{ $page === 'Merchandising-Masters/masters-kind-seasonyear' ? 'on' : '' }}">Season Year</a>
+-        <a href="/Merchandising-Masters/masters-kind-uom" class="{{ $page === 'Merchandising-Masters/masters-kind-uom' ? 'on' : '' }}">UOM</a>
+-        <a href="/Merchandising-Masters/masters-kind-washprocess" class="{{ $page === 'Merchandising-Masters/masters-kind-washprocess' ? 'on' : '' }}">Wash Process</a>
+-    </nav>
+-
+-    @if (session('ok')) <div class="md-card" role="status" style="color:#047857">{{ session('ok') }}</div> @endif
+-    @if ($errors->any()) <div class="md-card" role="alert" style="color:#b91c1c">{{ $errors->first() }}</div> @endif
+-
+-    @if ($canEdit)
+-        @if ($isSetupModalPage)
+-            <section class="md-card md-setup-actions">
+-                <button type="button" id="openSetupModal">{{ $edit ? 'Edit '.$def['title'] : 'Add '.$def['title'] }}</button>
+-            </section>
+-            <dialog class="md-setup-modal" id="setupModal" aria-labelledby="setupModalTitle">
+-                <section class="md-card">
+-                    <div class="md-setup-modal-heading">
+-                        <h5 id="setupModalTitle">{{ $edit ? 'Edit' : 'Add' }} {{ $def['title'] }}</h5>
+-                        <button type="button" class="md-setup-close" aria-label="Close" data-close-setup-modal>&times;</button>
+-                    </div>
+-                    <form method="post" class="md-form" action="/{{ $page }}{{ $edit ? '/'.$edit->id : '' }}">
+-                        @csrf
+-                        @if ($edit) @method('PUT') @endif
+-                        @foreach ($def['fields'] as $name => $f)
+-                            @php($value = old($name, $edit ? $edit->$name : ($f['type'] === 'bool' ? 1 : '')))
+-                            <label>{{ $f['label'] }}{{ $f['required'] ? ' *' : '' }}
+-                                @if ($f['type'] === 'bool')
+-                                    <select name="{{ $name }}"><option value="1" @selected($value)>Yes</option><option value="0" @selected(! $value)>No</option></select>
+-                                @elseif (isset($options[$name]))
+-                                    <select name="{{ $name }}" @required($f['required'])>
+-                                        <option value="">Select {{ $f['label'] }}</option>
+-                                        @foreach ($options[$name] as $id => $label)
+-                                            <option value="{{ $id }}" @selected((string) $value === (string) $id)>{{ $label }}</option>
+-                                        @endforeach
+-                                    </select>
+-                                @else
+-                                    <input type="{{ $f['type'] }}" name="{{ $name }}" value="{{ $value }}" @required($f['required']) @if ($f['type'] === 'number') step="any" @endif>
+-                                @endif
+-                            </label>
+-                        @endforeach
+-                        <div class="md-setup-modal-actions">
+-                            <button>{{ $edit ? 'Save changes' : 'Add' }}</button>
+-                            <button type="button" class="md-setup-cancel" data-close-setup-modal>Cancel</button>
+-                        </div>
+-                    </form>
+-                </section>
+-            </dialog>
+-            <style>
+-                .md-setup-actions { display: flex; justify-content: flex-end; padding: 8px 10px; margin-bottom: 8px; }
+-                .md-setup-actions button { padding: 6px 10px; font-size: 12px; }
+-                .md-setup-modal { width: min(760px, calc(100% - 32px)); max-width: none; padding: 0; border: 0; border-radius: 12px; color: #0f172a; }
+-                .md-setup-modal::backdrop { background: rgb(15 23 42 / 48%); backdrop-filter: blur(2px); }
+-                .md-setup-modal .md-card { margin: 0; overflow: visible; }
+-                .md-setup-modal-heading, .md-setup-modal-actions { display: flex; align-items: center; gap: 10px; }
+-                .md-setup-modal-heading { justify-content: space-between; margin-bottom: 16px; }
+-                .md-setup-modal-heading h5 { margin: 0; }
+-                .md-setup-modal .md-form { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+-                .md-setup-modal .md-setup-close { padding: 2px 9px; font-size: 22px; line-height: 1.2; }
+-                .md-setup-modal-actions { justify-content: flex-start; }
+-                .md-setup-modal-actions button { min-width: 74px; }
+-                .md-setup-modal .md-setup-cancel { background: #64748b; }
+-                .md table a.md-edit-btn { display: inline-block; margin-right: 4px; padding: 5px 10px; border-radius: 7px; background: #111; color: #fff; font-size: 12px; font-weight: 700; line-height: 1.4; text-decoration: none; }
+-                .md table a.md-edit-btn:hover { background: #000; }
+-                @media (max-width: 520px) { .md-setup-modal .md-form { grid-template-columns: 1fr; } }
+-            </style>
+-            <script>
+-                (() => {
+-                    const modal = document.getElementById('setupModal');
+-                    const openButton = document.getElementById('openSetupModal');
+-
+-                    if (!modal || !openButton) return;
+-
+-                    openButton.addEventListener('click', () => modal.showModal());
+-                    modal.querySelectorAll('[data-close-setup-modal]').forEach((button) => {
+-                        button.addEventListener('click', () => modal.close());
+-                    });
+-                    modal.addEventListener('click', (event) => {
+-                        if (event.target === modal) modal.close();
+-                    });
++    <section class="md-card md-toolbar">
++        <button type="button" id="addOrderProcess">Add Order Process</button>
++    </section>
++
++    <dialog id="orderProcessModal" class="md-dialog">
++        <div id="orderProcessFormBox">
++            @include('pages.merchandising-masters.orderprocess-form', ['edit' => null])
++        </div>
++    </dialog>
+ 
+-                    @if ($edit || $errors->any())
+-                        modal.showModal();
+-                    @endif
+-                })();
+-            </script>
+-        @else
+-        <section class="md-card">
+-            <h5>{{ $edit ? 'Edit' : 'Add' }} {{ $def['title'] }}</h5>
+-            <form method="post" class="md-form" action="/{{ $page }}{{ $edit ? '/'.$edit->id : '' }}">
+-                @csrf
+-                @if ($edit) @method('PUT') @endif
+-                @foreach ($def['fields'] as $name => $f)
+-                    @php($value = old($name, $edit ? $edit->$name : ($f['type'] === 'bool' ? 1 : '')))
+-                    <label>{{ $f['label'] }}{{ $f['required'] ? ' *' : '' }}
+-                        @if ($f['type'] === 'bool')
+-                            <select name="{{ $name }}"><option value="1" @selected($value)>Yes</option><option value="0" @selected(! $value)>No</option></select>
+-                        @elseif (isset($options[$name]))
+-                            <select name="{{ $name }}" @required($f['required'])>
+-                                <option value="">—</option>
+-                                @foreach ($options[$name] as $id => $label)
+-                                    <option value="{{ $id }}" @selected((string) $value === (string) $id)>{{ $label }}</option>
+-                                @endforeach
+-                            </select>
+-                        @else
+-                            <input type="{{ $f['type'] }}" name="{{ $name }}" value="{{ $value }}" @required($f['required']) @if ($f['type'] === 'number') step="any" @endif>
+-                        @endif
+-                    </label>
+-                @endforeach
+-                <div><button>{{ $edit ? 'Save changes' : 'Add' }}</button> @if ($edit) <a href="/{{ $page }}">Cancel</a> @endif</div>
+-            </form>
+-        </section>
+-        @endif
+-        <section class="md-card">
+-            <a class="md-btn" href="/{{ $page }}/template">Download template</a>
+-            <form method="post" action="/{{ $page }}/import" enctype="multipart/form-data" class="in">
+-                @csrf
+-                <input type="file" name="file" accept=".csv" required style="width:auto">
+-                <button>Import CSV</button>
+-            </form>
+-        </section>
+-    @endif
++    {{-- Download template ar Import CSV apatoto bondho
++    <section class="md-card">
++        <a class="md-btn" href="/Merchandising-Masters/masters-kind-orderprocess/template">Download template</a>
++        <form method="post" action="/Merchandising-Masters/masters-kind-orderprocess/import" enctype="multipart/form-data"
++            class="in">
++            @csrf
++            <input type="file" name="file" accept=".csv" required style="width:auto">
++            <button>Import CSV</button>
++        </form>
++    </section>
++    --}}
+ 
+     <section class="md-card">
+-        <form method="get" action="/{{ $page }}" style="max-width:320px"><input type="search" name="q" value="{{ $q }}" placeholder="Search..."></form>
+-        <table>
+-            <thead><tr><th>ID</th>@foreach ($def['fields'] as $f)<th>{{ $f['label'] }}</th>@endforeach<th>Actions</th></tr></thead>
+-            <tbody>
+-                @forelse ($rows as $row)
+-                    <tr>
+-                        <td>{{ $row->id }}</td>
+-                        @foreach ($def['fields'] as $name => $f)
+-                            <td>{{ $f['type'] === 'bool' ? ($row->$name ? 'Yes' : 'No') : (isset($options[$name]) ? ($options[$name][$row->$name] ?? '—') : $row->$name) }}</td>
+-                        @endforeach
+-                        <td>
+-                            @if ($canEdit)
+-                                <a class="{{ $isSetupModalPage ? 'md-edit-btn' : '' }}" href="/{{ $page }}?edit={{ $row->id }}">Edit</a>
+-                                <form method="post" action="/{{ $page }}/{{ $row->id }}" class="in" onsubmit="return confirm('Delete korben?')">@csrf @method('DELETE')<button style="background:#b91c1c">Delete</button></form>
+-                            @endif
+-                        </td>
+-                    </tr>
+-                @empty
+-                    <tr><td colspan="{{ count($def['fields']) + 2 }}">Kono record nei.</td></tr>
+-                @endforelse
+-            </tbody>
++        <table id="orderProcessTable" style="width:100%">
++            <thead>
++                <tr>
++                    <th>ID</th>
++                    <th>Process No</th>
++                    <th>Order Process</th>
++                    <th>Active</th>
++                    <th>Actions</th>
++                </tr>
++            </thead>
+         </table>
+-        <p>Total {{ $rows->total() }} records · Page {{ $rows->currentPage() }} / {{ $rows->lastPage() }}
+-            @if ($rows->previousPageUrl()) <a href="{{ $rows->previousPageUrl() }}">← Previous</a> @endif
+-            @if ($rows->hasMorePages()) <a href="{{ $rows->nextPageUrl() }}">Next →</a> @endif
+-        </p>
+     </section>
+-</main>
+-
+-@verbatim
+-</div>
+-</div>
+-<script src="/assets/js/app.js"></script>
+-<script src="/assets/js/premium-ui.js"></script>
+-<script src="/assets/js/head-colors.js"></script>
+-<script src="/assets/js/chrome.js"></script>
+-@endverbatim
+-@include('partials.footer')
+-@verbatim
+-<script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+-@endverbatim
+ @endsection
++
++@push('scripts')
++    <script>
++        $(function() {
++            var baseUrl = '/Merchandising-Masters/masters-kind-orderprocess';
++            var token = '{{ csrf_token() }}';
++            var blankForm = $('#orderProcessFormBox').html();
++            var modal = document.getElementById('orderProcessModal');
++
++            var table = $('#orderProcessTable').DataTable({
++                processing: true,
++                serverSide: true,
++                pageLength: 20,
++                ajax: '{{ route('merchandising-masters.masters-kind-orderprocess.getdata') }}',
++                columns: [
++                    { data: 'id', name: 'id' },
++                    { data: 'no', name: 'no' },
++                    { data: 'name', name: 'name' },
++                    { data: 'is_active', name: 'is_active', searchable: false },
++                    { data: 'action', name: 'action', orderable: false, searchable: false }
++                ]
++            });
++
++            function showSuccess(text) {
++                Swal.fire({
++                    icon: 'success',
++                    title: text,
++                    timer: 2000,
++                    showConfirmButton: false
++                });
++            }
++
++            function errorText(xhr) {
++                var errors = xhr.responseJSON && xhr.responseJSON.errors;
++                var message = errors ? Object.values(errors)[0][0] : (xhr.responseJSON && xhr.responseJSON.message);
++                return message || 'Something went wrong!';
++            }
++
++            function showError(xhr) {
++                Swal.fire({
++                    icon: 'error',
++                    title: 'Oops...',
++                    text: errorText(xhr)
++                });
++            }
++
++            function openModal(html) {
++                $('#orderProcessFormBox').html(html);
++                modal.showModal();
++
++                if ($.fn.select2) {
++                    $('#orderProcessFormBox select').select2({
++                        width: '100%',
++                        dropdownParent: $(modal)
++                    });
++                }
++            }
++
++            $('#addOrderProcess').on('click', function() {
++                openModal(blankForm);
++            });
++
++            // label er default click select2 theke focus kere ney
++            $('#orderProcessModal').on('click', 'label .select2', function(e) {
++                e.preventDefault();
++            });
++
++            $(document).on('click', '.close-modal', function() {
++                modal.close();
++            });
++
++            // Add + Update
++            $(document).on('submit', '#orderProcessForm', function(e) {
++                e.preventDefault();
++                $('#formMsg').prop('hidden', true);
++                var button = $(this).find('[type=submit]').prop('disabled', true);
++
++                $.ajax({
++                    url: this.getAttribute('action'),
++                    type: 'POST',
++                    data: $(this).serialize(),
++                    dataType: 'json',
++                    success: function(response) {
++                        modal.close();
++                        table.ajax.reload(null, false);
++                        showSuccess(response.message);
++                    },
++                    complete: function() {
++                        button.prop('disabled', false);
++                    },
++                    error: function(xhr) {
++                        $('#formMsg').text(errorText(xhr)).prop('hidden', false);
++                    }
++                });
++            });
++
++            $(document).on('click', '.edit', function() {
++                $.get(baseUrl + '/edit/' + $(this).data('id'), openModal).fail(showError);
++            });
++
++            $(document).on('click', '.status-toggle', function() {
++                $.ajax({
++                    url: baseUrl + '/status/' + $(this).data('id'),
++                    type: 'PUT',
++                    data: {
++                        _token: token
++                    },
++                    dataType: 'json',
++                    success: function(response) {
++                        table.ajax.reload(null, false);
++                        showSuccess(response.message);
++                    },
++                    error: showError
++                });
++            });
++
++            $(document).on('submit', '.delete-form', function(e) {
++                e.preventDefault();
++                var form = $(this);
++
++                Swal.fire({
++                    icon: 'warning',
++                    title: 'Are you sure?',
++                    text: 'Delete korle ar ferot ana jabe na!',
++                    showCancelButton: true,
++                    confirmButtonColor: '#b91c1c',
++                    confirmButtonText: 'Yes, delete it!'
++                }).then(function(result) {
++                    if (!result.isConfirmed) {
++                        return;
++                    }
++
++                    $.ajax({
++                        url: form.attr('action'),
++                        type: 'POST',
++                        data: form.serialize(),
++                        dataType: 'json',
++                        success: function(response) {
++                            table.ajax.reload(null, false);
++                            showSuccess(response.message);
++                        },
++                        error: showError
++                    });
++                });
++            });
++        });
++    </script>
++@endpush
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-washprocess.blade.php b/resources/views/pages/merchandising-masters/masters-kind-washprocess.blade.php
+index 985716a..6bea3f4 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-washprocess.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-washprocess.blade.php
+@@ -1,232 +1,192 @@
+ @extends('layouts.app')
+ 
+-@section('title')
+-@verbatim
+-Master Data Setup — Wash Process · ST G-ERP
+-@endverbatim
+-@endsection
++@section('title', 'Master Data Setup — Wash Process · ST G-ERP')
++@section('heading', 'Master Data Setup — Wash Process')
+ 
+-@section('head')
+-@verbatim
+-<link href="/assets/vendor/bootstrap/bootstrap-grid.min.css" rel="stylesheet"/>
+-<link href="/assets/vendor/bootstrap/bootstrap-utilities.min.css" rel="stylesheet"/>
+-<link href="/assets/css/app.css" rel="stylesheet"/>
+-<link href="/assets/css/report-premium.css" rel="stylesheet"/>
+-<link href="/assets/css/sec-reports.css" rel="stylesheet"/>
+-<link href="/assets/css/dash-pro.css" rel="stylesheet"/>
+-<link href="/assets/css/premium-ui.css" rel="stylesheet"/>
+-<link href="/assets/css/apple.css" rel="stylesheet"/>
+-<link href="/assets/css/studio.css" rel="stylesheet"/>
+-<link href="/assets/css/entry-clean.css" rel="stylesheet"/>
+-<link href="/assets/css/entry-pop.css" rel="stylesheet"/>
+-<link href="/assets/css/date-nav.css" rel="stylesheet"/>
+-<link href="/assets/css/theme.css" rel="stylesheet"/>
+-<script src="/assets/js/theme.js"></script>
+-<script src="/assets/js/filter-keep.js"></script>
+-<link href="/assets/css/ref-theme.css" rel="stylesheet"/><link href="/assets/fa/css/all.min.css" rel="stylesheet"/><link href="/assets/css/chrome.css" rel="stylesheet"/><link rel="stylesheet" href="/assets/css/copyright-footer.css">
+-<link href="/assets/css/responsive.css" rel="stylesheet"/>
+-@endverbatim
+-@endsection
++@section('page')
++    @include('partials.masters-tabs')
+ 
+-@section('content')
+-@verbatim
+-<div class="main">
+-<header class="st-head no-print">
+-
+-
+-
+-<button aria-label="Menu" class="st-ic" id="stMenu" type="button"><i class="fa-solid fa-bars"></i></button><div class="st-badge"><i class="fa-solid fa-table-columns"></i></div><div class="st-title"><h1>Master Data Setup — Wash Process</h1><small>Demo data · as of 22-Dec-2026</small></div><div class="st-dots"><button data-t="indigo" style="--c:#111" title="indigo" type="button"></button><button data-t="blue" style="--c:#1d4ed8" title="blue" type="button"></button><button data-t="navy" style="--c:#14284b" title="navy" type="button"></button><button data-t="emerald" style="--c:#166534" title="emerald" type="button"></button><button data-t="teal" style="--c:#0f766e" title="teal" type="button"></button><button data-t="rose" style="--c:#8b1c2c" title="rose" type="button"></button><button data-t="violet" style="--c:#5b21b6" title="violet" type="button"></button></div><button class="st-btn" id="stSearch" type="button"><i class="fa-solid fa-magnifying-glass"></i><span>Search</span><kbd>Ctrl</kbd><kbd>K</kbd></button><button aria-label="Full screen" class="st-ic box" id="stFull" type="button"><i class="fa-solid fa-expand"></i></button><div class="st-user"><i>SY</i><span><b>System Administrator</b><small>Admin</small></span></div><a class="st-btn" href="/Authentication/login"><i class="fa-solid fa-right-from-bracket"></i><span>Logout</span></a><button class="st-btn print" id="stPrint" type="button"><i class="fa-solid fa-print"></i><span>Print</span></button><button class="st-btn" id="stExport" type="button"><i class="fa-solid fa-file-excel"></i><span>Export Excel</span></button></header>
+-@endverbatim
+-<style>
+-    .md { padding: 14px; color: #0f172a; }
+-    .md-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px; margin-bottom: 12px; overflow-x: auto; }
+-    .md-tabs a { display: inline-block; padding: 6px 12px; margin: 2px; border-radius: 8px; background: #f1f5f9; color: #0f172a; text-decoration: none; font-size: 13px; }
+-    .md-tabs a.on { background: #4f46e5; color: #fff; }
+-    .md-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; align-items: end; }
+-    .md label { font-size: 12px; font-weight: 700; display: block; }
+-    .md input, .md select { width: 100%; min-height: 36px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 4px 8px; font-weight: 400; }
+-    .md button, .md .md-btn { border: 0; border-radius: 8px; background: #111; color: #fff; padding: 8px 14px; font-weight: 700; font-size: 13px; text-decoration: none; }
+-    .md table { width: 100%; font-size: 13px; }
+-    .md th, .md td { padding: 8px; border-bottom: 1px solid #eef2f7; white-space: nowrap; }
+-    .md form.in { display: inline; }
+-</style>
+-@php($canEdit = auth()->user()->canScreen(screen_for($page), 'edit'))
+-@php($isSetupModalPage = false)
+-<main class="content md">
+-    <nav class="md-card md-tabs">
+-        <a href="/Merchandising-Masters/masters-kind-accholder" class="{{ $page === 'Merchandising-Masters/masters-kind-accholder' ? 'on' : '' }}">A/C Holder</a>
+-        <a href="/Merchandising-Masters/masters-kind-pbuyer" class="{{ $page === 'Merchandising-Masters/masters-kind-pbuyer' ? 'on' : '' }}">Buyer</a>
+-        <a href="/Merchandising-Masters/masters-kind-buyerdept" class="{{ $page === 'Merchandising-Masters/masters-kind-buyerdept' ? 'on' : '' }}">Buyer Department</a>
+-        <a href="/Merchandising-Masters/masters-kind-company" class="{{ $page === 'Merchandising-Masters/masters-kind-company' ? 'on' : '' }}">Company</a>
+-        <a href="/Merchandising-Masters/masters-kind-currency" class="{{ $page === 'Merchandising-Masters/masters-kind-currency' ? 'on' : '' }}">Currency</a>
+-        <a href="/Merchandising-Masters/masters-kind-gmtitem" class="{{ $page === 'Merchandising-Masters/masters-kind-gmtitem' ? 'on' : '' }}">GMT Item</a>
+-        <a href="/Merchandising-Masters/masters-kind-localagent" class="{{ $page === 'Merchandising-Masters/masters-kind-localagent' ? 'on' : '' }}">Local Agent</a>
+-        <a href="/Merchandising-Masters/masters-kind-orderprocess" class="{{ $page === 'Merchandising-Masters/masters-kind-orderprocess' ? 'on' : '' }}">Order Process</a>
+-        <a href="/Merchandising-Masters/masters-kind-ordertype" class="{{ $page === 'Merchandising-Masters/masters-kind-ordertype' ? 'on' : '' }}">Order Type</a>
+-        <a href="/Merchandising-Masters/masters-kind-pack" class="{{ $page === 'Merchandising-Masters/masters-kind-pack' ? 'on' : '' }}">Pack Type</a>
+-        <a href="/Merchandising-Masters/masters-kind-payterm" class="{{ $page === 'Merchandising-Masters/masters-kind-payterm' ? 'on' : '' }}">Pay Term</a>
+-        <a href="/Merchandising-Masters/masters-kind-season" class="{{ $page === 'Merchandising-Masters/masters-kind-season' ? 'on' : '' }}">Season</a>
+-        <a href="/Merchandising-Masters/masters-kind-seasonyear" class="{{ $page === 'Merchandising-Masters/masters-kind-seasonyear' ? 'on' : '' }}">Season Year</a>
+-        <a href="/Merchandising-Masters/masters-kind-uom" class="{{ $page === 'Merchandising-Masters/masters-kind-uom' ? 'on' : '' }}">UOM</a>
+-        <a href="/Merchandising-Masters/masters-kind-washprocess" class="{{ $page === 'Merchandising-Masters/masters-kind-washprocess' ? 'on' : '' }}">Wash Process</a>
+-    </nav>
+-
+-    @if (session('ok')) <div class="md-card" role="status" style="color:#047857">{{ session('ok') }}</div> @endif
+-    @if ($errors->any()) <div class="md-card" role="alert" style="color:#b91c1c">{{ $errors->first() }}</div> @endif
+-
+-    @if ($canEdit)
+-        @if ($isSetupModalPage)
+-            <section class="md-card md-setup-actions">
+-                <button type="button" id="openSetupModal">{{ $edit ? 'Edit '.$def['title'] : 'Add '.$def['title'] }}</button>
+-            </section>
+-            <dialog class="md-setup-modal" id="setupModal" aria-labelledby="setupModalTitle">
+-                <section class="md-card">
+-                    <div class="md-setup-modal-heading">
+-                        <h5 id="setupModalTitle">{{ $edit ? 'Edit' : 'Add' }} {{ $def['title'] }}</h5>
+-                        <button type="button" class="md-setup-close" aria-label="Close" data-close-setup-modal>&times;</button>
+-                    </div>
+-                    <form method="post" class="md-form" action="/{{ $page }}{{ $edit ? '/'.$edit->id : '' }}">
+-                        @csrf
+-                        @if ($edit) @method('PUT') @endif
+-                        @foreach ($def['fields'] as $name => $f)
+-                            @php($value = old($name, $edit ? $edit->$name : ($f['type'] === 'bool' ? 1 : '')))
+-                            <label>{{ $f['label'] }}{{ $f['required'] ? ' *' : '' }}
+-                                @if ($f['type'] === 'bool')
+-                                    <select name="{{ $name }}"><option value="1" @selected($value)>Yes</option><option value="0" @selected(! $value)>No</option></select>
+-                                @elseif (isset($options[$name]))
+-                                    <select name="{{ $name }}" @required($f['required'])>
+-                                        <option value="">Select {{ $f['label'] }}</option>
+-                                        @foreach ($options[$name] as $id => $label)
+-                                            <option value="{{ $id }}" @selected((string) $value === (string) $id)>{{ $label }}</option>
+-                                        @endforeach
+-                                    </select>
+-                                @else
+-                                    <input type="{{ $f['type'] }}" name="{{ $name }}" value="{{ $value }}" @required($f['required']) @if ($f['type'] === 'number') step="any" @endif>
+-                                @endif
+-                            </label>
+-                        @endforeach
+-                        <div class="md-setup-modal-actions">
+-                            <button>{{ $edit ? 'Save changes' : 'Add' }}</button>
+-                            <button type="button" class="md-setup-cancel" data-close-setup-modal>Cancel</button>
+-                        </div>
+-                    </form>
+-                </section>
+-            </dialog>
+-            <style>
+-                .md-setup-actions { display: flex; justify-content: flex-end; padding: 8px 10px; margin-bottom: 8px; }
+-                .md-setup-actions button { padding: 6px 10px; font-size: 12px; }
+-                .md-setup-modal { width: min(760px, calc(100% - 32px)); max-width: none; padding: 0; border: 0; border-radius: 12px; color: #0f172a; }
+-                .md-setup-modal::backdrop { background: rgb(15 23 42 / 48%); backdrop-filter: blur(2px); }
+-                .md-setup-modal .md-card { margin: 0; overflow: visible; }
+-                .md-setup-modal-heading, .md-setup-modal-actions { display: flex; align-items: center; gap: 10px; }
+-                .md-setup-modal-heading { justify-content: space-between; margin-bottom: 16px; }
+-                .md-setup-modal-heading h5 { margin: 0; }
+-                .md-setup-modal .md-form { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+-                .md-setup-modal .md-setup-close { padding: 2px 9px; font-size: 22px; line-height: 1.2; }
+-                .md-setup-modal-actions { justify-content: flex-start; }
+-                .md-setup-modal-actions button { min-width: 74px; }
+-                .md-setup-modal .md-setup-cancel { background: #64748b; }
+-                .md table a.md-edit-btn { display: inline-block; margin-right: 4px; padding: 5px 10px; border-radius: 7px; background: #111; color: #fff; font-size: 12px; font-weight: 700; line-height: 1.4; text-decoration: none; }
+-                .md table a.md-edit-btn:hover { background: #000; }
+-                @media (max-width: 520px) { .md-setup-modal .md-form { grid-template-columns: 1fr; } }
+-            </style>
+-            <script>
+-                (() => {
+-                    const modal = document.getElementById('setupModal');
+-                    const openButton = document.getElementById('openSetupModal');
+-
+-                    if (!modal || !openButton) return;
+-
+-                    openButton.addEventListener('click', () => modal.showModal());
+-                    modal.querySelectorAll('[data-close-setup-modal]').forEach((button) => {
+-                        button.addEventListener('click', () => modal.close());
+-                    });
+-                    modal.addEventListener('click', (event) => {
+-                        if (event.target === modal) modal.close();
+-                    });
++    <section class="md-card md-toolbar">
++        <button type="button" id="addWashProcess">Add Wash Process</button>
++    </section>
++
++    <dialog id="washProcessModal" class="md-dialog">
++        <div id="washProcessFormBox">
++            @include('pages.merchandising-masters.washprocess-form', ['edit' => null])
++        </div>
++    </dialog>
+ 
+-                    @if ($edit || $errors->any())
+-                        modal.showModal();
+-                    @endif
+-                })();
+-            </script>
+-        @else
+-        <section class="md-card">
+-            <h5>{{ $edit ? 'Edit' : 'Add' }} {{ $def['title'] }}</h5>
+-            <form method="post" class="md-form" action="/{{ $page }}{{ $edit ? '/'.$edit->id : '' }}">
+-                @csrf
+-                @if ($edit) @method('PUT') @endif
+-                @foreach ($def['fields'] as $name => $f)
+-                    @php($value = old($name, $edit ? $edit->$name : ($f['type'] === 'bool' ? 1 : '')))
+-                    <label>{{ $f['label'] }}{{ $f['required'] ? ' *' : '' }}
+-                        @if ($f['type'] === 'bool')
+-                            <select name="{{ $name }}"><option value="1" @selected($value)>Yes</option><option value="0" @selected(! $value)>No</option></select>
+-                        @elseif (isset($options[$name]))
+-                            <select name="{{ $name }}" @required($f['required'])>
+-                                <option value="">—</option>
+-                                @foreach ($options[$name] as $id => $label)
+-                                    <option value="{{ $id }}" @selected((string) $value === (string) $id)>{{ $label }}</option>
+-                                @endforeach
+-                            </select>
+-                        @else
+-                            <input type="{{ $f['type'] }}" name="{{ $name }}" value="{{ $value }}" @required($f['required']) @if ($f['type'] === 'number') step="any" @endif>
+-                        @endif
+-                    </label>
+-                @endforeach
+-                <div><button>{{ $edit ? 'Save changes' : 'Add' }}</button> @if ($edit) <a href="/{{ $page }}">Cancel</a> @endif</div>
+-            </form>
+-        </section>
+-        @endif
+-        <section class="md-card">
+-            <a class="md-btn" href="/{{ $page }}/template">Download template</a>
+-            <form method="post" action="/{{ $page }}/import" enctype="multipart/form-data" class="in">
+-                @csrf
+-                <input type="file" name="file" accept=".csv" required style="width:auto">
+-                <button>Import CSV</button>
+-            </form>
+-        </section>
+-    @endif
++    {{-- Download template ar Import CSV apatoto bondho
++    <section class="md-card">
++        <a class="md-btn" href="/Merchandising-Masters/masters-kind-washprocess/template">Download template</a>
++        <form method="post" action="/Merchandising-Masters/masters-kind-washprocess/import" enctype="multipart/form-data"
++            class="in">
++            @csrf
++            <input type="file" name="file" accept=".csv" required style="width:auto">
++            <button>Import CSV</button>
++        </form>
++    </section>
++    --}}
+ 
+     <section class="md-card">
+-        <form method="get" action="/{{ $page }}" style="max-width:320px"><input type="search" name="q" value="{{ $q }}" placeholder="Search..."></form>
+-        <table>
+-            <thead><tr><th>ID</th>@foreach ($def['fields'] as $f)<th>{{ $f['label'] }}</th>@endforeach<th>Actions</th></tr></thead>
+-            <tbody>
+-                @forelse ($rows as $row)
+-                    <tr>
+-                        <td>{{ $row->id }}</td>
+-                        @foreach ($def['fields'] as $name => $f)
+-                            <td>{{ $f['type'] === 'bool' ? ($row->$name ? 'Yes' : 'No') : (isset($options[$name]) ? ($options[$name][$row->$name] ?? '—') : $row->$name) }}</td>
+-                        @endforeach
+-                        <td>
+-                            @if ($canEdit)
+-                                <a class="{{ $isSetupModalPage ? 'md-edit-btn' : '' }}" href="/{{ $page }}?edit={{ $row->id }}">Edit</a>
+-                                <form method="post" action="/{{ $page }}/{{ $row->id }}" class="in" onsubmit="return confirm('Delete korben?')">@csrf @method('DELETE')<button style="background:#b91c1c">Delete</button></form>
+-                            @endif
+-                        </td>
+-                    </tr>
+-                @empty
+-                    <tr><td colspan="{{ count($def['fields']) + 2 }}">Kono record nei.</td></tr>
+-                @endforelse
+-            </tbody>
++        <table id="washProcessTable" style="width:100%">
++            <thead>
++                <tr>
++                    <th>ID</th>
++                    <th>Wash No</th>
++                    <th>Wash Process</th>
++                    <th>Active</th>
++                    <th>Actions</th>
++                </tr>
++            </thead>
+         </table>
+-        <p>Total {{ $rows->total() }} records · Page {{ $rows->currentPage() }} / {{ $rows->lastPage() }}
+-            @if ($rows->previousPageUrl()) <a href="{{ $rows->previousPageUrl() }}">← Previous</a> @endif
+-            @if ($rows->hasMorePages()) <a href="{{ $rows->nextPageUrl() }}">Next →</a> @endif
+-        </p>
+     </section>
+-</main>
+-
+-@verbatim
+-</div>
+-</div>
+-<script src="/assets/js/app.js"></script>
+-<script src="/assets/js/premium-ui.js"></script>
+-<script src="/assets/js/head-colors.js"></script>
+-<script src="/assets/js/chrome.js"></script>
+-@endverbatim
+-@include('partials.footer')
+-@verbatim
+-<script src="/assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+-@endverbatim
+ @endsection
++
++@push('scripts')
++    <script>
++        $(function() {
++            var baseUrl = '/Merchandising-Masters/masters-kind-washprocess';
++            var token = '{{ csrf_token() }}';
++            var blankForm = $('#washProcessFormBox').html();
++            var modal = document.getElementById('washProcessModal');
++
++            var table = $('#washProcessTable').DataTable({
++                processing: true,
++                serverSide: true,
++                pageLength: 20,
++                ajax: '{{ route('merchandising-masters.masters-kind-washprocess.getdata') }}',
++                columns: [
++                    { data: 'id', name: 'id' },
++                    { data: 'no', name: 'no' },
++                    { data: 'name', name: 'name' },
++                    { data: 'is_active', name: 'is_active', searchable: false },
++                    { data: 'action', name: 'action', orderable: false, searchable: false }
++                ]
++            });
++
++            function showSuccess(text) {
++                Swal.fire({
++                    icon: 'success',
++                    title: text,
++                    timer: 2000,
++                    showConfirmButton: false
++                });
++            }
++
++            function errorText(xhr) {
++                var errors = xhr.responseJSON && xhr.responseJSON.errors;
++                var message = errors ? Object.values(errors)[0][0] : (xhr.responseJSON && xhr.responseJSON.message);
++                return message || 'Something went wrong!';
++            }
++
++            function showError(xhr) {
++                Swal.fire({
++                    icon: 'error',
++                    title: 'Oops...',
++                    text: errorText(xhr)
++                });
++            }
++
++            function openModal(html) {
++                $('#washProcessFormBox').html(html);
++                modal.showModal();
++
++                if ($.fn.select2) {
++                    $('#washProcessFormBox select').select2({
++                        width: '100%',
++                        dropdownParent: $(modal)
++                    });
++                }
++            }
++
++            $('#addWashProcess').on('click', function() {
++                openModal(blankForm);
++            });
++
++            // label er default click select2 theke focus kere ney
++            $('#washProcessModal').on('click', 'label .select2', function(e) {
++                e.preventDefault();
++            });
++
++            $(document).on('click', '.close-modal', function() {
++                modal.close();
++            });
++
++            // Add + Update
++            $(document).on('submit', '#washProcessForm', function(e) {
++                e.preventDefault();
++                $('#formMsg').prop('hidden', true);
++                var button = $(this).find('[type=submit]').prop('disabled', true);
++
++                $.ajax({
++                    url: this.getAttribute('action'),
++                    type: 'POST',
++                    data: $(this).serialize(),
++                    dataType: 'json',
++                    success: function(response) {
++                        modal.close();
++                        table.ajax.reload(null, false);
++                        showSuccess(response.message);
++                    },
++                    complete: function() {
++                        button.prop('disabled', false);
++                    },
++                    error: function(xhr) {
++                        $('#formMsg').text(errorText(xhr)).prop('hidden', false);
++                    }
++                });
++            });
++
++            $(document).on('click', '.edit', function() {
++                $.get(baseUrl + '/edit/' + $(this).data('id'), openModal).fail(showError);
++            });
++
++            $(document).on('click', '.status-toggle', function() {
++                $.ajax({
++                    url: baseUrl + '/status/' + $(this).data('id'),
++                    type: 'PUT',
++                    data: {
++                        _token: token
++                    },
++                    dataType: 'json',
++                    success: function(response) {
++                        table.ajax.reload(null, false);
++                        showSuccess(response.message);
++                    },
++                    error: showError
++                });
++            });
++
++            $(document).on('submit', '.delete-form', function(e) {
++                e.preventDefault();
++                var form = $(this);
++
++                Swal.fire({
++                    icon: 'warning',
++                    title: 'Are you sure?',
++                    text: 'Delete korle ar ferot ana jabe na!',
++                    showCancelButton: true,
++                    confirmButtonColor: '#b91c1c',
++                    confirmButtonText: 'Yes, delete it!'
++                }).then(function(result) {
++                    if (!result.isConfirmed) {
++                        return;
++                    }
++
++                    $.ajax({
++                        url: form.attr('action'),
++                        type: 'POST',
++                        data: form.serialize(),
++                        dataType: 'json',
++                        success: function(response) {
++                            table.ajax.reload(null, false);
++                            showSuccess(response.message);
++                        },
++                        error: showError
++                    });
++                });
++            });
++        });
++    </script>
++@endpush
+diff --git a/resources/views/pages/merchandising-masters/orderprocess-form.blade.php b/resources/views/pages/merchandising-masters/orderprocess-form.blade.php
+new file mode 100644
+index 0000000..011b1c6
+--- /dev/null
++++ b/resources/views/pages/merchandising-masters/orderprocess-form.blade.php
+@@ -0,0 +1,33 @@
++<div class="md-dialog-head">
++    <h5>{{ $edit ? 'Edit' : 'Add' }} Order Process</h5>
++    <button type="button" class="close-modal" aria-label="Close">&times;</button>
++</div>
++<form id="orderProcessForm" method="post" class="md-form"
++    action="/Merchandising-Masters/masters-kind-orderprocess/{{ $edit ? 'update/' . $edit->id : 'store' }}">
++    @csrf
++    @if ($edit)
++        @method('PUT')
++    @endif
++
++    <label>Process No *
++        <input type="text" name="no" value="{{ $edit?->no }}" required>
++    </label>
++
++    <label>Order Process *
++        <input type="text" name="name" value="{{ $edit?->name }}" required>
++    </label>
++
++    <label>Active
++        <select name="is_active">
++            <option value="1" @selected($edit?->is_active ?? true)>Yes</option>
++            <option value="0" @selected($edit && ! $edit->is_active)>No</option>
++        </select>
++    </label>
++
++    <p id="formMsg" role="alert" class="md-form-error" hidden></p>
++
++    <div class="md-form-actions">
++        <button type="submit" data-no-busy="1">{{ $edit ? 'Save changes' : 'Add' }}</button>
++        <button type="button" class="close-modal md-cancel">Cancel</button>
++    </div>
++</form>
+diff --git a/resources/views/pages/merchandising-masters/washprocess-form.blade.php b/resources/views/pages/merchandising-masters/washprocess-form.blade.php
+new file mode 100644
+index 0000000..66dfe4f
+--- /dev/null
++++ b/resources/views/pages/merchandising-masters/washprocess-form.blade.php
+@@ -0,0 +1,33 @@
++<div class="md-dialog-head">
++    <h5>{{ $edit ? 'Edit' : 'Add' }} Wash Process</h5>
++    <button type="button" class="close-modal" aria-label="Close">&times;</button>
++</div>
++<form id="washProcessForm" method="post" class="md-form"
++    action="/Merchandising-Masters/masters-kind-washprocess/{{ $edit ? 'update/' . $edit->id : 'store' }}">
++    @csrf
++    @if ($edit)
++        @method('PUT')
++    @endif
++
++    <label>Wash No *
++        <input type="text" name="no" value="{{ $edit?->no }}" required>
++    </label>
++
++    <label>Wash Process *
++        <input type="text" name="name" value="{{ $edit?->name }}" required>
++    </label>
++
++    <label>Active
++        <select name="is_active">
++            <option value="1" @selected($edit?->is_active ?? true)>Yes</option>
++            <option value="0" @selected($edit && ! $edit->is_active)>No</option>
++        </select>
++    </label>
++
++    <p id="formMsg" role="alert" class="md-form-error" hidden></p>
++
++    <div class="md-form-actions">
++        <button type="submit" data-no-busy="1">{{ $edit ? 'Save changes' : 'Add' }}</button>
++        <button type="button" class="close-modal md-cancel">Cancel</button>
++    </div>
++</form>
+diff --git a/routes/web.php b/routes/web.php
+index d77fb03..d4c5b39 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -310,12 +310,15 @@
+         Route::post('/masters-kind-localagent', [\App\Http\Controllers\MerchandisingMasters\LocalAgentController::class, 'store'])->defaults('page', 'Merchandising-Masters/masters-kind-localagent')->name('masters-kind-localagent.store');
+         Route::put('/masters-kind-localagent/{id}', [\App\Http\Controllers\MerchandisingMasters\LocalAgentController::class, 'update'])->defaults('page', 'Merchandising-Masters/masters-kind-localagent')->defaults('back', '/Merchandising-Masters/masters-kind-localagent')->name('masters-kind-localagent.update');
+         Route::delete('/masters-kind-localagent/{id}', [\App\Http\Controllers\MerchandisingMasters\LocalAgentController::class, 'destroy'])->defaults('page', 'Merchandising-Masters/masters-kind-localagent')->name('masters-kind-localagent.destroy');
+-        Route::get('/masters-kind-orderprocess', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'index'])->defaults('page', 'Merchandising-Masters/masters-kind-orderprocess')->name('masters-kind-orderprocess.index');
+-        Route::get('/masters-kind-orderprocess/template', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'template'])->defaults('page', 'Merchandising-Masters/masters-kind-orderprocess')->name('masters-kind-orderprocess.template');
+-        Route::post('/masters-kind-orderprocess/import', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'import'])->defaults('page', 'Merchandising-Masters/masters-kind-orderprocess')->name('masters-kind-orderprocess.import');
+-        Route::post('/masters-kind-orderprocess', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'store'])->defaults('page', 'Merchandising-Masters/masters-kind-orderprocess')->name('masters-kind-orderprocess.store');
+-        Route::put('/masters-kind-orderprocess/{id}', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'update'])->defaults('page', 'Merchandising-Masters/masters-kind-orderprocess')->defaults('back', '/Merchandising-Masters/masters-kind-orderprocess')->name('masters-kind-orderprocess.update');
+-        Route::delete('/masters-kind-orderprocess/{id}', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'destroy'])->defaults('page', 'Merchandising-Masters/masters-kind-orderprocess')->name('masters-kind-orderprocess.destroy');
++        Route::get('/masters-kind-orderprocess', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'index'])->name('masters-kind-orderprocess.index');
++        Route::get('/masters-kind-orderprocess/getdata', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'getdata'])->name('masters-kind-orderprocess.getdata');
++        Route::get('/masters-kind-orderprocess/template', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'template'])->name('masters-kind-orderprocess.template');
++        Route::post('/masters-kind-orderprocess/import', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'import'])->name('masters-kind-orderprocess.import');
++        Route::post('/masters-kind-orderprocess/store', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'store'])->name('masters-kind-orderprocess.store');
++        Route::get('/masters-kind-orderprocess/edit/{id}', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'edit'])->name('masters-kind-orderprocess.edit');
++        Route::put('/masters-kind-orderprocess/update/{id}', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'update'])->name('masters-kind-orderprocess.update');
++        Route::put('/masters-kind-orderprocess/status/{id}', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'statusUpdate'])->name('masters-kind-orderprocess.status');
++        Route::delete('/masters-kind-orderprocess/distroy/{id}', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'distroy'])->name('masters-kind-orderprocess.distroy');
+         Route::get('/masters-kind-ordertype', [\App\Http\Controllers\MerchandisingMasters\OrderTypeController::class, 'index'])->defaults('page', 'Merchandising-Masters/masters-kind-ordertype')->name('masters-kind-ordertype.index');
+         Route::get('/masters-kind-ordertype/template', [\App\Http\Controllers\MerchandisingMasters\OrderTypeController::class, 'template'])->defaults('page', 'Merchandising-Masters/masters-kind-ordertype')->name('masters-kind-ordertype.template');
+         Route::post('/masters-kind-ordertype/import', [\App\Http\Controllers\MerchandisingMasters\OrderTypeController::class, 'import'])->defaults('page', 'Merchandising-Masters/masters-kind-ordertype')->name('masters-kind-ordertype.import');
+@@ -352,12 +355,15 @@
+         Route::post('/masters-kind-uom', [\App\Http\Controllers\MerchandisingMasters\UomController::class, 'store'])->defaults('page', 'Merchandising-Masters/masters-kind-uom')->name('masters-kind-uom.store');
+         Route::put('/masters-kind-uom/{id}', [\App\Http\Controllers\MerchandisingMasters\UomController::class, 'update'])->defaults('page', 'Merchandising-Masters/masters-kind-uom')->defaults('back', '/Merchandising-Masters/masters-kind-uom')->name('masters-kind-uom.update');
+         Route::delete('/masters-kind-uom/{id}', [\App\Http\Controllers\MerchandisingMasters\UomController::class, 'destroy'])->defaults('page', 'Merchandising-Masters/masters-kind-uom')->name('masters-kind-uom.destroy');
+-        Route::get('/masters-kind-washprocess', [\App\Http\Controllers\MerchandisingMasters\WashProcessController::class, 'index'])->defaults('page', 'Merchandising-Masters/masters-kind-washprocess')->name('masters-kind-washprocess.index');
+-        Route::get('/masters-kind-washprocess/template', [\App\Http\Controllers\MerchandisingMasters\WashProcessController::class, 'template'])->defaults('page', 'Merchandising-Masters/masters-kind-washprocess')->name('masters-kind-washprocess.template');
+-        Route::post('/masters-kind-washprocess/import', [\App\Http\Controllers\MerchandisingMasters\WashProcessController::class, 'import'])->defaults('page', 'Merchandising-Masters/masters-kind-washprocess')->name('masters-kind-washprocess.import');
+-        Route::post('/masters-kind-washprocess', [\App\Http\Controllers\MerchandisingMasters\WashProcessController::class, 'store'])->defaults('page', 'Merchandising-Masters/masters-kind-washprocess')->name('masters-kind-washprocess.store');
+-        Route::put('/masters-kind-washprocess/{id}', [\App\Http\Controllers\MerchandisingMasters\WashProcessController::class, 'update'])->defaults('page', 'Merchandising-Masters/masters-kind-washprocess')->defaults('back', '/Merchandising-Masters/masters-kind-washprocess')->name('masters-kind-washprocess.update');
+-        Route::delete('/masters-kind-washprocess/{id}', [\App\Http\Controllers\MerchandisingMasters\WashProcessController::class, 'destroy'])->defaults('page', 'Merchandising-Masters/masters-kind-washprocess')->name('masters-kind-washprocess.destroy');
++        Route::get('/masters-kind-washprocess', [\App\Http\Controllers\MerchandisingMasters\WashProcessController::class, 'index'])->name('masters-kind-washprocess.index');
++        Route::get('/masters-kind-washprocess/getdata', [\App\Http\Controllers\MerchandisingMasters\WashProcessController::class, 'getdata'])->name('masters-kind-washprocess.getdata');
++        Route::get('/masters-kind-washprocess/template', [\App\Http\Controllers\MerchandisingMasters\WashProcessController::class, 'template'])->name('masters-kind-washprocess.template');
++        Route::post('/masters-kind-washprocess/import', [\App\Http\Controllers\MerchandisingMasters\WashProcessController::class, 'import'])->name('masters-kind-washprocess.import');
++        Route::post('/masters-kind-washprocess/store', [\App\Http\Controllers\MerchandisingMasters\WashProcessController::class, 'store'])->name('masters-kind-washprocess.store');
++        Route::get('/masters-kind-washprocess/edit/{id}', [\App\Http\Controllers\MerchandisingMasters\WashProcessController::class, 'edit'])->name('masters-kind-washprocess.edit');
++        Route::put('/masters-kind-washprocess/update/{id}', [\App\Http\Controllers\MerchandisingMasters\WashProcessController::class, 'update'])->name('masters-kind-washprocess.update');
++        Route::put('/masters-kind-washprocess/status/{id}', [\App\Http\Controllers\MerchandisingMasters\WashProcessController::class, 'statusUpdate'])->name('masters-kind-washprocess.status');
++        Route::delete('/masters-kind-washprocess/distroy/{id}', [\App\Http\Controllers\MerchandisingMasters\WashProcessController::class, 'distroy'])->name('masters-kind-washprocess.distroy');
+     });
+ 
+     // Merchandising
