@@ -19,17 +19,11 @@ class CompanyController extends Controller
     public function getdata(Request $request)
     {
         if ($request->ajax()) {
-            $canEdit = auth()->user()->canScreen(screen_for('Merchandising-Masters/masters-kind-company'), 'edit');
-
             return DataTables::of(Company::query())
                 ->editColumn('is_active', function ($row) {
                     return $row->is_active ? 'Yes' : 'No';
                 })
-                ->addColumn('action', function ($row) use ($canEdit) {
-                    if (! $canEdit) {
-                        return '';
-                    }
-
+                ->addColumn('action', function ($row) {
                     $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
 
                     $statusBtn = '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
@@ -37,7 +31,7 @@ class CompanyController extends Controller
 
                     $deleteBtn = '<form action="' . route('merchandising-masters.masters-kind-company.distroy', $row->id) . '" method="POST" class="in delete-form">
                         ' . csrf_field() . method_field('DELETE') . '
-                        <button type="submit" style="background:#b91c1c">Delete</button>
+                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
                     </form>';
 
                     return $editBtn . $statusBtn . $deleteBtn;
@@ -134,16 +128,17 @@ class CompanyController extends Controller
         $find = Company::find($id);
 
         if (! $find) {
-            return back()->withErrors('Company not found!');
+            return response()->json(['success' => false, 'message' => 'Company not found!'], 404);
         }
 
         try {
             $find->delete();
         } catch (\Exception $e) {
-            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
         }
 
-        return redirect()->route('merchandising-masters.masters-kind-company.index')->with('ok', 'Company Deleted Successfully!');
+        return response()->json(['success' => true, 'message' => 'Company Deleted Successfully!']);
     }
 
     public function template()

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\MerchandisingMasters;
 use App\Http\Controllers\Controller;
 use App\Models\Season;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -76,32 +77,32 @@ class SeasonController extends Controller
         return view('pages.merchandising-masters.masters-kind-season', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): JsonResponse
     {
         Season::create($this->validated($request->all()));
 
-        return back()->with('ok', 'Saved.');
+        return response()->json(['message' => 'Created Successfully!']);
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(Request $request): JsonResponse
     {
         $row = Season::findOrFail($request->route('id'));
         $row->update($this->validated($request->all(), $row->id));
 
-        return redirect($request->route('back'))->with('ok', 'Changes saved.');
+        return response()->json(['message' => 'Updated Successfully!']);
     }
 
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request): JsonResponse
     {
         $row = Season::findOrFail($request->route('id'));
 
         try {
             $row->delete();
         } catch (QueryException) {
-            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
+            return response()->json(['message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
         }
 
-        return back()->with('ok', 'Deleted.');
+        return response()->json(['message' => 'Deleted Successfully!']);
     }
 
     public function template(Request $request): StreamedResponse

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\MerchandisingMasters;
 use App\Http\Controllers\Controller;
 use App\Models\Pbuyer;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -83,40 +84,40 @@ class PbuyerController extends Controller
         return view('pages.merchandising-masters.masters-kind-pbuyer', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): JsonResponse
     {
         Pbuyer::create($this->validated($request->all()));
 
-        return back()->with('ok', 'Saved.');
+        return response()->json(['message' => 'Created Successfully!']);
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(Request $request): JsonResponse
     {
         $row = Pbuyer::findOrFail($request->route('id'));
         $row->update($this->validated($request->all(), $row->id));
 
-        return redirect($request->route('back'))->with('ok', 'Changes saved.');
+        return response()->json(['message' => 'Updated Successfully!']);
     }
 
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request): JsonResponse
     {
         $row = Pbuyer::findOrFail($request->route('id'));
 
         if (DB::table('buyer_depts')->where('pbuyer_id', $row->id)->exists()) {
-            return back()->withErrors('Delete kora jabe na: buyer_depts table-e eta use hocche.');
+            return response()->json(['message' => 'Delete kora jabe na: buyer_depts table-e eta use hocche.'], 422);
         }
 
         if (DB::table('seasons')->where('pbuyer_id', $row->id)->exists()) {
-            return back()->withErrors('Delete kora jabe na: seasons table-e eta use hocche.');
+            return response()->json(['message' => 'Delete kora jabe na: seasons table-e eta use hocche.'], 422);
         }
 
         try {
             $row->delete();
         } catch (QueryException) {
-            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
+            return response()->json(['message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
         }
 
-        return back()->with('ok', 'Deleted.');
+        return response()->json(['message' => 'Deleted Successfully!']);
     }
 
     public function template(Request $request): StreamedResponse
@@ -124,7 +125,7 @@ class PbuyerController extends Controller
         $headers = ['no', 'short_name', 'name', 'is_active'];
 
         return response()->streamDownload(function () use ($headers): void {
-            echo implode(',', $headers)."\n";
+            echo implode(',', $headers) . "\n";
         }, 'pbuyers.csv');
     }
 
@@ -133,7 +134,7 @@ class PbuyerController extends Controller
         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
-        $headers = array_map(fn (string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+        $headers = array_map(fn(string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
 
         DB::transaction(function () use ($handle, $headers): void {
             $line = 1;
@@ -148,7 +149,7 @@ class PbuyerController extends Controller
                 try {
                     Pbuyer::create($this->validated($row));
                 } catch (ValidationException $exception) {
-                    throw ValidationException::withMessages(['file' => "Line {$line}: ".$exception->getMessage()]);
+                    throw ValidationException::withMessages(['file' => "Line {$line}: " . $exception->getMessage()]);
                 }
             }
         });
