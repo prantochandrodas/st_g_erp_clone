@@ -1,9 +1,11 @@
-@extends('layouts.master')
+@extends('layouts.app')
 
 @section('title', 'Master Data Setup — Company · ST G-ERP')
 @section('heading', 'Master Data Setup — Company')
 
 @section('page')
+    @include('partials.masters-tabs')
+
     @php($page = 'Merchandising-Masters/masters-kind-company')
     @php($canEdit = auth()->user()->canScreen(screen_for($page), 'edit'))
 
