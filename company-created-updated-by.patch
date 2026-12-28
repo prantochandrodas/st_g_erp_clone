@@ -1,0 +1,51 @@
+diff --git a/app/Models/Company.php b/app/Models/Company.php
+index eea358f..23143bf 100644
+--- a/app/Models/Company.php
++++ b/app/Models/Company.php
+@@ -7,4 +7,16 @@
+ class Company extends Model
+ {
+     protected $guarded = [];
++
++    protected static function booted(): void
++    {
++        static::creating(function (Company $company) {
++            $company->created_by = auth()->id();
++            $company->updated_by = auth()->id();
++        });
++
++        static::updating(function (Company $company) {
++            $company->updated_by = auth()->id();
++        });
++    }
+ }
+diff --git a/database/migrations/2026_12_28_000001_add_audit_columns_to_companies_table.php b/database/migrations/2026_12_28_000001_add_audit_columns_to_companies_table.php
+new file mode 100644
+index 0000000..a1ca5b0
+--- /dev/null
++++ b/database/migrations/2026_12_28_000001_add_audit_columns_to_companies_table.php
+@@ -0,0 +1,24 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::table('companies', function (Blueprint $table) {
++            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
++            $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::table('companies', function (Blueprint $table) {
++            $table->dropConstrainedForeignId('created_by');
++            $table->dropConstrainedForeignId('updated_by');
++        });
++    }
++};
