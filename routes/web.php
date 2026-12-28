@@ -265,18 +265,24 @@ Route::middleware(['auth', 'screen'])->group(function () {
         Route::post('/masters-kind-accholder', [\App\Http\Controllers\MerchandisingMasters\AccHolderController::class, 'store'])->defaults('page', 'Merchandising-Masters/masters-kind-accholder')->name('masters-kind-accholder.store');
         Route::put('/masters-kind-accholder/{id}', [\App\Http\Controllers\MerchandisingMasters\AccHolderController::class, 'update'])->defaults('page', 'Merchandising-Masters/masters-kind-accholder')->defaults('back', '/Merchandising-Masters/masters-kind-accholder')->name('masters-kind-accholder.update');
         Route::delete('/masters-kind-accholder/{id}', [\App\Http\Controllers\MerchandisingMasters\AccHolderController::class, 'destroy'])->defaults('page', 'Merchandising-Masters/masters-kind-accholder')->name('masters-kind-accholder.destroy');
-        Route::get('/masters-kind-pbuyer', [\App\Http\Controllers\MerchandisingMasters\PbuyerController::class, 'index'])->defaults('page', 'Merchandising-Masters/masters-kind-pbuyer')->name('masters-kind-pbuyer.index');
-        Route::get('/masters-kind-pbuyer/template', [\App\Http\Controllers\MerchandisingMasters\PbuyerController::class, 'template'])->defaults('page', 'Merchandising-Masters/masters-kind-pbuyer')->name('masters-kind-pbuyer.template');
-        Route::post('/masters-kind-pbuyer/import', [\App\Http\Controllers\MerchandisingMasters\PbuyerController::class, 'import'])->defaults('page', 'Merchandising-Masters/masters-kind-pbuyer')->name('masters-kind-pbuyer.import');
-        Route::post('/masters-kind-pbuyer', [\App\Http\Controllers\MerchandisingMasters\PbuyerController::class, 'store'])->defaults('page', 'Merchandising-Masters/masters-kind-pbuyer')->name('masters-kind-pbuyer.store');
-        Route::put('/masters-kind-pbuyer/{id}', [\App\Http\Controllers\MerchandisingMasters\PbuyerController::class, 'update'])->defaults('page', 'Merchandising-Masters/masters-kind-pbuyer')->defaults('back', '/Merchandising-Masters/masters-kind-pbuyer')->name('masters-kind-pbuyer.update');
-        Route::delete('/masters-kind-pbuyer/{id}', [\App\Http\Controllers\MerchandisingMasters\PbuyerController::class, 'destroy'])->defaults('page', 'Merchandising-Masters/masters-kind-pbuyer')->name('masters-kind-pbuyer.destroy');
-        Route::get('/masters-kind-buyerdept', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'index'])->defaults('page', 'Merchandising-Masters/masters-kind-buyerdept')->name('masters-kind-buyerdept.index');
-        Route::get('/masters-kind-buyerdept/template', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'template'])->defaults('page', 'Merchandising-Masters/masters-kind-buyerdept')->name('masters-kind-buyerdept.template');
-        Route::post('/masters-kind-buyerdept/import', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'import'])->defaults('page', 'Merchandising-Masters/masters-kind-buyerdept')->name('masters-kind-buyerdept.import');
-        Route::post('/masters-kind-buyerdept', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'store'])->defaults('page', 'Merchandising-Masters/masters-kind-buyerdept')->name('masters-kind-buyerdept.store');
-        Route::put('/masters-kind-buyerdept/{id}', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'update'])->defaults('page', 'Merchandising-Masters/masters-kind-buyerdept')->defaults('back', '/Merchandising-Masters/masters-kind-buyerdept')->name('masters-kind-buyerdept.update');
-        Route::delete('/masters-kind-buyerdept/{id}', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'destroy'])->defaults('page', 'Merchandising-Masters/masters-kind-buyerdept')->name('masters-kind-buyerdept.destroy');
+        Route::get('/masters-kind-pbuyer', [\App\Http\Controllers\MerchandisingMasters\PbuyerController::class, 'index'])->name('masters-kind-pbuyer.index');
+        Route::get('/masters-kind-pbuyer/getdata', [\App\Http\Controllers\MerchandisingMasters\PbuyerController::class, 'getdata'])->name('masters-kind-pbuyer.getdata');
+        Route::get('/masters-kind-pbuyer/template', [\App\Http\Controllers\MerchandisingMasters\PbuyerController::class, 'template'])->name('masters-kind-pbuyer.template');
+        Route::post('/masters-kind-pbuyer/import', [\App\Http\Controllers\MerchandisingMasters\PbuyerController::class, 'import'])->name('masters-kind-pbuyer.import');
+        Route::post('/masters-kind-pbuyer/store', [\App\Http\Controllers\MerchandisingMasters\PbuyerController::class, 'store'])->name('masters-kind-pbuyer.store');
+        Route::get('/masters-kind-pbuyer/edit/{id}', [\App\Http\Controllers\MerchandisingMasters\PbuyerController::class, 'edit'])->name('masters-kind-pbuyer.edit');
+        Route::put('/masters-kind-pbuyer/update/{id}', [\App\Http\Controllers\MerchandisingMasters\PbuyerController::class, 'update'])->name('masters-kind-pbuyer.update');
+        Route::put('/masters-kind-pbuyer/status/{id}', [\App\Http\Controllers\MerchandisingMasters\PbuyerController::class, 'statusUpdate'])->name('masters-kind-pbuyer.status');
+        Route::delete('/masters-kind-pbuyer/distroy/{id}', [\App\Http\Controllers\MerchandisingMasters\PbuyerController::class, 'distroy'])->name('masters-kind-pbuyer.distroy');
+        Route::get('/masters-kind-buyerdept', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'index'])->name('masters-kind-buyerdept.index');
+        Route::get('/masters-kind-buyerdept/getdata', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'getdata'])->name('masters-kind-buyerdept.getdata');
+        Route::get('/masters-kind-buyerdept/template', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'template'])->name('masters-kind-buyerdept.template');
+        Route::post('/masters-kind-buyerdept/import', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'import'])->name('masters-kind-buyerdept.import');
+        Route::post('/masters-kind-buyerdept/store', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'store'])->name('masters-kind-buyerdept.store');
+        Route::get('/masters-kind-buyerdept/edit/{id}', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'edit'])->name('masters-kind-buyerdept.edit');
+        Route::put('/masters-kind-buyerdept/update/{id}', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'update'])->name('masters-kind-buyerdept.update');
+        Route::put('/masters-kind-buyerdept/status/{id}', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'statusUpdate'])->name('masters-kind-buyerdept.status');
+        Route::delete('/masters-kind-buyerdept/distroy/{id}', [\App\Http\Controllers\MerchandisingMasters\BuyerDeptController::class, 'distroy'])->name('masters-kind-buyerdept.distroy');
 
 
 
@@ -334,12 +340,15 @@ Route::middleware(['auth', 'screen'])->group(function () {
         Route::post('/masters-kind-payterm', [\App\Http\Controllers\MerchandisingMasters\PayTermController::class, 'store'])->defaults('page', 'Merchandising-Masters/masters-kind-payterm')->name('masters-kind-payterm.store');
         Route::put('/masters-kind-payterm/{id}', [\App\Http\Controllers\MerchandisingMasters\PayTermController::class, 'update'])->defaults('page', 'Merchandising-Masters/masters-kind-payterm')->defaults('back', '/Merchandising-Masters/masters-kind-payterm')->name('masters-kind-payterm.update');
         Route::delete('/masters-kind-payterm/{id}', [\App\Http\Controllers\MerchandisingMasters\PayTermController::class, 'destroy'])->defaults('page', 'Merchandising-Masters/masters-kind-payterm')->name('masters-kind-payterm.destroy');
-        Route::get('/masters-kind-season', [\App\Http\Controllers\MerchandisingMasters\SeasonController::class, 'index'])->defaults('page', 'Merchandising-Masters/masters-kind-season')->name('masters-kind-season.index');
-        Route::get('/masters-kind-season/template', [\App\Http\Controllers\MerchandisingMasters\SeasonController::class, 'template'])->defaults('page', 'Merchandising-Masters/masters-kind-season')->name('masters-kind-season.template');
-        Route::post('/masters-kind-season/import', [\App\Http\Controllers\MerchandisingMasters\SeasonController::class, 'import'])->defaults('page', 'Merchandising-Masters/masters-kind-season')->name('masters-kind-season.import');
-        Route::post('/masters-kind-season', [\App\Http\Controllers\MerchandisingMasters\SeasonController::class, 'store'])->defaults('page', 'Merchandising-Masters/masters-kind-season')->name('masters-kind-season.store');
-        Route::put('/masters-kind-season/{id}', [\App\Http\Controllers\MerchandisingMasters\SeasonController::class, 'update'])->defaults('page', 'Merchandising-Masters/masters-kind-season')->defaults('back', '/Merchandising-Masters/masters-kind-season')->name('masters-kind-season.update');
-        Route::delete('/masters-kind-season/{id}', [\App\Http\Controllers\MerchandisingMasters\SeasonController::class, 'destroy'])->defaults('page', 'Merchandising-Masters/masters-kind-season')->name('masters-kind-season.destroy');
+        Route::get('/masters-kind-season', [\App\Http\Controllers\MerchandisingMasters\SeasonController::class, 'index'])->name('masters-kind-season.index');
+        Route::get('/masters-kind-season/getdata', [\App\Http\Controllers\MerchandisingMasters\SeasonController::class, 'getdata'])->name('masters-kind-season.getdata');
+        Route::get('/masters-kind-season/template', [\App\Http\Controllers\MerchandisingMasters\SeasonController::class, 'template'])->name('masters-kind-season.template');
+        Route::post('/masters-kind-season/import', [\App\Http\Controllers\MerchandisingMasters\SeasonController::class, 'import'])->name('masters-kind-season.import');
+        Route::post('/masters-kind-season/store', [\App\Http\Controllers\MerchandisingMasters\SeasonController::class, 'store'])->name('masters-kind-season.store');
+        Route::get('/masters-kind-season/edit/{id}', [\App\Http\Controllers\MerchandisingMasters\SeasonController::class, 'edit'])->name('masters-kind-season.edit');
+        Route::put('/masters-kind-season/update/{id}', [\App\Http\Controllers\MerchandisingMasters\SeasonController::class, 'update'])->name('masters-kind-season.update');
+        Route::put('/masters-kind-season/status/{id}', [\App\Http\Controllers\MerchandisingMasters\SeasonController::class, 'statusUpdate'])->name('masters-kind-season.status');
+        Route::delete('/masters-kind-season/distroy/{id}', [\App\Http\Controllers\MerchandisingMasters\SeasonController::class, 'distroy'])->name('masters-kind-season.distroy');
         Route::get('/masters-kind-seasonyear', [\App\Http\Controllers\MerchandisingMasters\SeasonYearController::class, 'index'])->defaults('page', 'Merchandising-Masters/masters-kind-seasonyear')->name('masters-kind-seasonyear.index');
         Route::get('/masters-kind-seasonyear/template', [\App\Http\Controllers\MerchandisingMasters\SeasonYearController::class, 'template'])->defaults('page', 'Merchandising-Masters/masters-kind-seasonyear')->name('masters-kind-seasonyear.template');
         Route::post('/masters-kind-seasonyear/import', [\App\Http\Controllers\MerchandisingMasters\SeasonYearController::class, 'import'])->defaults('page', 'Merchandising-Masters/masters-kind-seasonyear')->name('masters-kind-seasonyear.import');
