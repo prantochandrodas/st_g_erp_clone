@@ -5,6 +5,7 @@ namespace App\Http\Controllers\MerchandisingMasters;
 use App\Http\Controllers\Controller;
 use App\Models\PackType;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,95 +14,141 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Yajra\DataTables\Facades\DataTables;
 
 class PackTypeController extends Controller
 {
-    private const DEFINITION = [
-        'table' => 'pack_types',
-        'model' => 'PackType',
-        'title' => 'Pack Type',
-        'children' => [
-        ],
-        'fields' => [
-            'no' => [
-                'label' => 'Pack No',
-                'type' => 'text',
-                'required' => true,
-                'options' => null,
-            ],
-            'name' => [
-                'label' => 'Pack Type',
-                'type' => 'text',
-                'required' => true,
-                'options' => null,
-            ],
-            'is_active' => [
-                'label' => 'Active',
-                'type' => 'bool',
-                'required' => false,
-                'options' => null,
-            ],
-        ],
-    ];
-
-    public function index(Request $request): View
+    public function index(): View
     {
-        $page = 'Merchandising-Masters/masters-kind-pack';
-        $def = self::DEFINITION;
-        $q = trim((string) $request->query('q', ''));
-
-        $rows = PackType::query()
-            ->when($q !== '', function ($query) use ($q): void {
-                $query->where(function ($search) use ($q): void {
-                    $search->where('no', 'like', "%{$q}%");
-                    $search->orWhere('name', 'like', "%{$q}%");
-                });
-            })
-            ->orderBy('id')
-            ->paginate(20)
-            ->withQueryString();
-
-        $options = [];
-
-        $edit = $request->query('edit') ? PackType::find($request->query('edit')) : null;
-
-        return view('pages.merchandising-masters.masters-kind-pack', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
+        return view('pages.merchandising-masters.masters-kind-pack');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function getdata(Request $request): JsonResponse
     {
-        PackType::create($this->validated($request->all()));
-
-        return back()->with('ok', 'Saved.');
-    }
-
-    public function update(Request $request): RedirectResponse
-    {
-        $row = PackType::findOrFail($request->route('id'));
-        $row->update($this->validated($request->all(), $row->id));
-
-        return redirect($request->route('back'))->with('ok', 'Changes saved.');
-    }
-
-    public function destroy(Request $request): RedirectResponse
-    {
-        $row = PackType::findOrFail($request->route('id'));
-
-        try {
-            $row->delete();
-        } catch (QueryException) {
-            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
+        if (! $request->ajax()) {
+            abort(404);
         }
 
-        return back()->with('ok', 'Deleted.');
+        $canEdit = auth()->user()->canScreen(screen_for('Merchandising-Masters/masters-kind-pack'), 'edit');
+
+        return DataTables::of(PackType::query())
+            ->editColumn('is_active', function (PackType $row): string {
+                return $row->is_active ? 'Yes' : 'No';
+            })
+            ->addColumn('action', function (PackType $row) use ($canEdit): string {
+                if (! $canEdit) {
+                    return '';
+                }
+
+                $editBtn = '<button type="button" class="edit" data-id="'.$row->id.'">Edit</button> ';
+
+                $statusBtn = '<button type="button" class="status-toggle" data-id="'.$row->id.'">'
+                    .($row->is_active ? 'Deactivate' : 'Activate').'</button> ';
+
+                $deleteBtn = '<form action="'.route('merchandising-masters.masters-kind-pack.destroy', $row->id).'" method="POST" class="in delete-form">'
+                    .csrf_field().method_field('DELETE')
+                    .'<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
+                    .'</form>';
+
+                return $editBtn.$statusBtn.$deleteBtn;
+            })
+            ->rawColumns(['action'])
+            ->make(true);
     }
 
-    public function template(Request $request): StreamedResponse
+    public function store(Request $request): JsonResponse
     {
-        $headers = ['no', 'name', 'is_active'];
+        $validated = $request->validate([
+            'no' => 'required|string|max:255|unique:pack_types,no',
+            'name' => 'required|string|max:255',
+            'is_active' => 'nullable|boolean',
+        ], [], [
+            'no' => 'Pack No',
+            'name' => 'Pack Type',
+            'is_active' => 'Active',
+        ]);
 
-        return response()->streamDownload(function () use ($headers): void {
-            echo implode(',', $headers)."\n";
+        try {
+            DB::beginTransaction();
+
+            PackType::create([
+                'no' => $validated['no'],
+                'name' => $validated['name'],
+                'is_active' => $validated['is_active'] ?? 1,
+            ]);
+
+            DB::commit();
+
+            return response()->json(['success' => true, 'message' => 'Pack Type Created Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
+    }
+
+    public function edit(PackType $packType): JsonResponse
+    {
+        return response()->json(['data' => $packType]);
+    }
+
+    public function update(Request $request, PackType $packType): JsonResponse
+    {
+        $validated = $request->validate([
+            'no' => ['required', 'string', 'max:255', Rule::unique('pack_types', 'no')->ignore($packType->id)],
+            'name' => 'required|string|max:255',
+            'is_active' => 'nullable|boolean',
+        ], [], [
+            'no' => 'Pack No',
+            'name' => 'Pack Type',
+            'is_active' => 'Active',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $packType->update([
+                'no' => $validated['no'],
+                'name' => $validated['name'],
+                'is_active' => $validated['is_active'] ?? $packType->is_active,
+            ]);
+
+            DB::commit();
+
+            return response()->json(['success' => true, 'message' => 'Pack Type Updated Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
+    }
+
+    public function statusUpdate(PackType $packType): JsonResponse
+    {
+        $packType->update(['is_active' => ! $packType->is_active]);
+
+        return response()->json(['success' => true, 'message' => 'Status Updated Successfully!']);
+    }
+
+    public function destroy(PackType $packType): JsonResponse
+    {
+        try {
+            $packType->delete();
+        } catch (QueryException $e) {
+            report($e);
+
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Pack Type Deleted Successfully!']);
+    }
+
+    public function template(): StreamedResponse
+    {
+        return response()->streamDownload(function (): void {
+            echo "no,name,is_active\n";
         }, 'pack_types.csv');
     }
 
@@ -114,36 +161,32 @@ class PackTypeController extends Controller
 
         DB::transaction(function () use ($handle, $headers): void {
             $line = 1;
+
             while (($cells = fgetcsv($handle, escape: '')) !== false) {
                 $line++;
+
                 if (count($cells) !== count($headers)) {
                     continue;
                 }
 
-                $row = array_combine($headers, $cells);
+                $validator = Validator::make(array_combine($headers, $cells), [
+                    'no' => 'required|string|max:255|unique:pack_types,no',
+                    'name' => 'required|string|max:255',
+                    'is_active' => 'nullable|boolean',
+                ]);
 
-                try {
-                    PackType::create($this->validated($row));
-                } catch (ValidationException $exception) {
-                    throw ValidationException::withMessages(['file' => "Line {$line}: ".$exception->getMessage()]);
+                if ($validator->fails()) {
+                    throw ValidationException::withMessages([
+                        'file' => "Line {$line}: ".$validator->errors()->first(),
+                    ]);
                 }
+
+                PackType::create($validator->validated());
             }
         });
+
         fclose($handle);
 
         return back()->with('ok', 'Imported.');
-    }
-
-    private function validated(array $input, ?int $id = null): array
-    {
-        return Validator::make($input, [
-            'no' => ['required', 'string', 'max:255', Rule::unique('pack_types', 'no')->ignore($id)],
-            'name' => ['required', 'string', 'max:255'],
-            'is_active' => ['nullable', 'boolean'],
-        ], [], [
-            'no' => 'Pack No',
-            'name' => 'Pack Type',
-            'is_active' => 'Active',
-        ])->validate();
     }
 }
