@@ -4,120 +4,149 @@ namespace App\Http\Controllers\MasterDataSetup;
 
 use App\Http\Controllers\Controller;
 use App\Models\CpmRate;
-use Illuminate\Database\QueryException;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Yajra\DataTables\Facades\DataTables;
 
 class CpmRateController extends Controller
 {
-    private const DEFINITION = [
-        'table' => 'cpm_rates',
-        'model' => 'CpmRate',
-        'title' => 'CPM & Working Hour',
-        'children' => [
-        ],
-        'fields' => [
-            'factory_id' => [
-                'label' => 'Factory',
-                'type' => 'select',
-                'required' => true,
-                'options' => 'factories',
-            ],
-            'effective_from' => [
-                'label' => 'Effective From',
-                'type' => 'date',
-                'required' => true,
-                'options' => null,
-            ],
-            'cpm' => [
-                'label' => 'CPM (USD/min)',
-                'type' => 'number',
-                'required' => true,
-                'options' => null,
-            ],
-            'regular_hours' => [
-                'label' => 'Regular Hours',
-                'type' => 'number',
-                'required' => true,
-                'options' => null,
-            ],
-        ],
-    ];
-
-    public function index(Request $request): View
+    public function index()
     {
-        $page = 'Master-Data-Setup/masters-kind-cost';
-        $def = self::DEFINITION;
-        $q = trim((string) $request->query('q', ''));
-
-        $rows = CpmRate::query()
-            ->orderBy('id')
-            ->paginate(20)
-            ->withQueryString();
-
-        $options = [
-            'factory_id' => DB::table('factories')->orderBy('name')->pluck('name', 'id')->all(),
-        ];
-
-        $edit = $request->query('edit') ? CpmRate::find($request->query('edit')) : null;
-
-        return view('pages.master-data-setup.masters-kind-cost', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
+        return view('pages.master-data-setup.masters-kind-cost', $this->options());
     }
 
-    public function store(Request $request): RedirectResponse
+    public function getdata(Request $request)
     {
-        CpmRate::create($this->validated($request->all()));
+        if ($request->ajax()) {
+            $factories = DB::table('factories')->pluck('name', 'id');
 
-        return back()->with('ok', 'Saved.');
+            return DataTables::of(CpmRate::query()->orderByDesc('id'))
+                ->editColumn('factory_id', function ($row) use ($factories) {
+                    return $factories[$row->factory_id] ?? '—';
+                })
+                ->addColumn('action', function ($row) {
+                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+
+                    $deleteBtn = '<form action="' . route('master-data-setup.masters-kind-cost.distroy', $row->id) . '" method="POST" class="in delete-form">
+                        ' . csrf_field() . method_field('DELETE') . '
+                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
+                    </form>';
+
+                    return $editBtn . $deleteBtn;
+                })
+                ->rawColumns(['action'])
+                ->make(true);
+        }
     }
 
-    public function update(Request $request): RedirectResponse
+    public function store(Request $request)
     {
-        $row = CpmRate::findOrFail($request->route('id'));
-        $row->update($this->validated($request->all(), $row->id));
-
-        return redirect($request->route('back'))->with('ok', 'Changes saved.');
-    }
-
-    public function destroy(Request $request): RedirectResponse
-    {
-        $row = CpmRate::findOrFail($request->route('id'));
+        $request->validate([
+            'factory_id' => 'required|exists:factories,id',
+            'effective_from' => 'required|date',
+            'cpm' => 'required|numeric',
+            'regular_hours' => 'required|numeric',
+        ]);
 
         try {
-            $row->delete();
-        } catch (QueryException) {
-            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
-        }
+            DB::beginTransaction();
 
-        return back()->with('ok', 'Deleted.');
+            CpmRate::create([
+                'factory_id' => $request->factory_id,
+                'effective_from' => $request->effective_from,
+                'cpm' => $request->cpm,
+                'regular_hours' => $request->regular_hours,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'CPM & Working Hour Created Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
     }
 
-    public function template(Request $request): StreamedResponse
+    public function edit($id)
     {
-        $headers = ['factory_id', 'effective_from', 'cpm', 'regular_hours'];
+        $edit = CpmRate::findOrFail($id);
 
-        return response()->streamDownload(function () use ($headers): void {
-            echo implode(',', $headers)."\n";
+        return view('pages.master-data-setup.cost-form', ['edit' => $edit] + $this->options());
+    }
+
+    public function update(Request $request, $id)
+    {
+        $find = CpmRate::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'CPM & Working Hour not found!'], 404);
+        }
+
+        $request->validate([
+            'factory_id' => 'required|exists:factories,id',
+            'effective_from' => 'required|date',
+            'cpm' => 'required|numeric',
+            'regular_hours' => 'required|numeric',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $find->update([
+                'factory_id' => $request->factory_id,
+                'effective_from' => $request->effective_from,
+                'cpm' => $request->cpm,
+                'regular_hours' => $request->regular_hours,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'CPM & Working Hour Updated Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
+    }
+
+    public function distroy($id)
+    {
+        $find = CpmRate::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'CPM & Working Hour not found!'], 404);
+        }
+
+        try {
+            $find->delete();
+        } catch (\Exception $e) {
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
+        }
+
+        return response()->json(['success' => true, 'message' => 'CPM & Working Hour Deleted Successfully!']);
+    }
+
+    public function template()
+    {
+        return response()->streamDownload(function () {
+            echo "factory_id,effective_from,cpm,regular_hours\n";
         }, 'cpm_rates.csv');
     }
 
-    public function import(Request $request): RedirectResponse
+    public function import(Request $request)
     {
         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
-        $headers = array_map(fn (string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+        $headers = array_map(fn($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
 
-        DB::transaction(function () use ($handle, $headers): void {
+        DB::transaction(function () use ($handle, $headers) {
             $line = 1;
+
             while (($cells = fgetcsv($handle, escape: '')) !== false) {
                 $line++;
+
                 if (count($cells) !== count($headers)) {
                     continue;
                 }
@@ -128,30 +157,32 @@ class CpmRateController extends Controller
                     $row['factory_id'] = DB::table('factories')->where('name', $row['factory_id'])->value('id') ?? 0;
                 }
 
-                try {
-                    CpmRate::create($this->validated($row));
-                } catch (ValidationException $exception) {
-                    throw ValidationException::withMessages(['file' => "Line {$line}: ".$exception->getMessage()]);
+                $validator = Validator::make($row, [
+                    'factory_id' => 'required|exists:factories,id',
+                    'effective_from' => 'required|date',
+                    'cpm' => 'required|numeric',
+                    'regular_hours' => 'required|numeric',
+                ]);
+
+                if ($validator->fails()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'file' => "Line {$line}: " . $validator->errors()->first(),
+                    ]);
                 }
+
+                CpmRate::create($validator->validated());
             }
         });
+
         fclose($handle);
 
         return back()->with('ok', 'Imported.');
     }
 
-    private function validated(array $input, ?int $id = null): array
+    private function options(): array
     {
-        return Validator::make($input, [
-            'factory_id' => ['required', Rule::exists('factories', 'id')],
-            'effective_from' => ['required', 'date'],
-            'cpm' => ['required', 'numeric'],
-            'regular_hours' => ['required', 'numeric'],
-        ], [], [
-            'factory_id' => 'Factory',
-            'effective_from' => 'Effective From',
-            'cpm' => 'CPM (USD/min)',
-            'regular_hours' => 'Regular Hours',
-        ])->validate();
+        return [
+            'factories' => DB::table('factories')->orderBy('name')->pluck('name', 'id'),
+        ];
     }
 }

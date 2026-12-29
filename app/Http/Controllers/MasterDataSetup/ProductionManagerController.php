@@ -4,169 +4,163 @@ namespace App\Http\Controllers\MasterDataSetup;
 
 use App\Http\Controllers\Controller;
 use App\Models\ProductionManager;
-use Illuminate\Database\QueryException;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Yajra\DataTables\Facades\DataTables;
 
 class ProductionManagerController extends Controller
 {
-    private const DEFINITION = [
-        'table' => 'production_managers',
-        'model' => 'ProductionManager',
-        'title' => 'PM / Supervisor',
-        'children' => [
-            0 => [
-                0 => 'lines',
-                1 => 'production_manager_id',
-            ],
-        ],
-        'fields' => [
-            'name' => [
-                'label' => 'Name',
-                'type' => 'text',
-                'required' => true,
-                'options' => null,
-            ],
-            'phone' => [
-                'label' => 'Phone',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-        ],
-    ];
-
-    public function index(Request $request): View
+    public function index()
     {
-        $page = 'Master-Data-Setup/masters-kind-pm';
-        $def = self::DEFINITION;
-        $q = trim((string) $request->query('q', ''));
-
-        $rows = ProductionManager::query()
-            ->when($q !== '', function ($query) use ($q): void {
-                $query->where(function ($search) use ($q): void {
-                    $search->where('name', 'like', "%{$q}%");
-                    $search->orWhere('phone', 'like', "%{$q}%");
-                });
-            })
-            ->orderBy('id')
-            ->paginate(20)
-            ->withQueryString();
-
-        $options = [];
-
-        $edit = $request->query('edit') ? ProductionManager::find($request->query('edit')) : null;
-
-        return view('pages.master-data-setup.masters-kind-pm', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
+        return view('pages.master-data-setup.masters-kind-pm');
     }
 
-    public function pmMain(Request $request): View
+    public function getdata(Request $request)
     {
-        $page = 'Master-Data-Setup/masters-kind-pm';
-        $def = self::DEFINITION;
-        $q = trim((string) $request->query('q', ''));
+        if ($request->ajax()) {
+            return DataTables::of(ProductionManager::query()->orderByDesc('id'))
+                ->addColumn('action', function ($row) {
+                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
 
-        $rows = ProductionManager::query()
-            ->when($q !== '', function ($query) use ($q): void {
-                $query->where(function ($search) use ($q): void {
-                    $search->where('name', 'like', "%{$q}%");
-                    $search->orWhere('phone', 'like', "%{$q}%");
-                });
-            })
-            ->orderBy('id')
-            ->paginate(20)
-            ->withQueryString();
+                    $deleteBtn = '<form action="' . route('master-data-setup.masters-kind-pm.distroy', $row->id) . '" method="POST" class="in delete-form">
+                        ' . csrf_field() . method_field('DELETE') . '
+                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
+                    </form>';
 
-        $options = [];
-
-        $edit = $request->query('edit') ? ProductionManager::find($request->query('edit')) : null;
-
-        return view('pages.master-data-setup.pm-main', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
+                    return $editBtn . $deleteBtn;
+                })
+                ->rawColumns(['action'])
+                ->make(true);
+        }
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request)
     {
-        ProductionManager::create($this->validated($request->all()));
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'phone' => 'nullable|string|max:255',
+        ]);
 
-        return back()->with('ok', 'Saved.');
+        try {
+            DB::beginTransaction();
+
+            ProductionManager::create([
+                'name' => $request->name,
+                'phone' => $request->phone,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'PM / Supervisor Created Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
     }
 
-    public function update(Request $request): RedirectResponse
+    public function edit($id)
     {
-        $row = ProductionManager::findOrFail($request->route('id'));
-        $row->update($this->validated($request->all(), $row->id));
+        $edit = ProductionManager::findOrFail($id);
 
-        return redirect($request->route('back'))->with('ok', 'Changes saved.');
+        return view('pages.master-data-setup.pm-form', compact('edit'));
     }
 
-    public function destroy(Request $request): RedirectResponse
+    public function update(Request $request, $id)
     {
-        $row = ProductionManager::findOrFail($request->route('id'));
+        $find = ProductionManager::find($id);
 
-        if (DB::table('lines')->where('production_manager_id', $row->id)->exists()) {
-            return back()->withErrors('Delete kora jabe na: lines table-e eta use hocche.');
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'PM / Supervisor not found!'], 404);
+        }
+
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'phone' => 'nullable|string|max:255',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $find->update([
+                'name' => $request->name,
+                'phone' => $request->phone,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'PM / Supervisor Updated Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
+    }
+
+    public function distroy($id)
+    {
+        $find = ProductionManager::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'PM / Supervisor not found!'], 404);
+        }
+
+        if (DB::table('lines')->where('production_manager_id', $find->id)->exists()) {
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: lines table-e eta use hocche.'], 422);
         }
 
         try {
-            $row->delete();
-        } catch (QueryException) {
-            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
+            $find->delete();
+        } catch (\Exception $e) {
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
         }
 
-        return back()->with('ok', 'Deleted.');
+        return response()->json(['success' => true, 'message' => 'PM / Supervisor Deleted Successfully!']);
     }
 
-    public function template(Request $request): StreamedResponse
+    public function template()
     {
-        $headers = ['name', 'phone'];
-
-        return response()->streamDownload(function () use ($headers): void {
-            echo implode(',', $headers)."\n";
+        return response()->streamDownload(function () {
+            echo "name,phone\n";
         }, 'production_managers.csv');
     }
 
-    public function import(Request $request): RedirectResponse
+    public function import(Request $request)
     {
         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
-        $headers = array_map(fn (string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+        $headers = array_map(fn($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
 
-        DB::transaction(function () use ($handle, $headers): void {
+        DB::transaction(function () use ($handle, $headers) {
             $line = 1;
+
             while (($cells = fgetcsv($handle, escape: '')) !== false) {
                 $line++;
+
                 if (count($cells) !== count($headers)) {
                     continue;
                 }
 
                 $row = array_combine($headers, $cells);
 
-                try {
-                    ProductionManager::create($this->validated($row));
-                } catch (ValidationException $exception) {
-                    throw ValidationException::withMessages(['file' => "Line {$line}: ".$exception->getMessage()]);
+                $validator = Validator::make($row, [
+                    'name' => 'required|string|max:255',
+                    'phone' => 'nullable|string|max:255',
+                ]);
+
+                if ($validator->fails()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'file' => "Line {$line}: " . $validator->errors()->first(),
+                    ]);
                 }
+
+                ProductionManager::create($validator->validated());
             }
         });
+
         fclose($handle);
 
         return back()->with('ok', 'Imported.');
-    }
-
-    private function validated(array $input, ?int $id = null): array
-    {
-        return Validator::make($input, [
-            'name' => ['required', 'string', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:255'],
-        ], [], [
-            'name' => 'Name',
-            'phone' => 'Phone',
-        ])->validate();
     }
 }

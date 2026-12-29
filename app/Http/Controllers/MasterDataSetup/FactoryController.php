@@ -38,7 +38,7 @@ class FactoryController extends Controller
 
         $canEdit = auth()->user()->canScreen(screen_for('Master-Data-Setup/masters-kind-factory'), 'edit');
 
-        return DataTables::of(Factory::query())
+        return DataTables::of(Factory::query()->orderByDesc('id'))
             ->editColumn('is_active', function (Factory $row): string {
                 return $row->is_active ? 'Yes' : 'No';
             })
@@ -48,17 +48,17 @@ class FactoryController extends Controller
                 }
 
 
-                $editBtn = '<button type="button" class="edit" data-id="'.$row->id.'">Edit</button> ';
+                $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
 
-                $statusBtn = '<button type="button" class="status-toggle" data-id="'.$row->id.'">'
-                    .($row->is_active ? 'Deactivate' : 'Activate').'</button> ';
+                $statusBtn = '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
+                    . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
 
-                $deleteBtn = '<form action="'.route('master-data-setup.masters-kind-factory.destroy', $row->id).'" method="POST" class="in delete-form">'
-                    .csrf_field().method_field('DELETE')
-                    .'<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
-                    .'</form>';
+                $deleteBtn = '<form action="' . route('master-data-setup.masters-kind-factory.destroy', $row->id) . '" method="POST" class="in delete-form">'
+                    . csrf_field() . method_field('DELETE')
+                    . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
+                    . '</form>';
 
-                return $editBtn.$statusBtn.$deleteBtn;
+                return $editBtn . $statusBtn . $deleteBtn;
             })
             ->rawColumns(['action'])
             ->make(true);
@@ -128,7 +128,7 @@ class FactoryController extends Controller
             'is_active' => 'Active',
         ]);
 
-        
+
         try {
             DB::beginTransaction();
 
@@ -196,7 +196,7 @@ class FactoryController extends Controller
         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
-        $headers = array_map(fn (string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+        $headers = array_map(fn(string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
 
         DB::transaction(function () use ($handle, $headers): void {
             $line = 1;
@@ -219,7 +219,7 @@ class FactoryController extends Controller
 
                 if ($validator->fails()) {
                     throw ValidationException::withMessages([
-                        'file' => "Line {$line}: ".$validator->errors()->first(),
+                        'file' => "Line {$line}: " . $validator->errors()->first(),
                     ]);
                 }
 

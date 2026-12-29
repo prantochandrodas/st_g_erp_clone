@@ -4,123 +4,154 @@ namespace App\Http\Controllers\MasterDataSetup;
 
 use App\Http\Controllers\Controller;
 use App\Models\ProductionDefault;
-use Illuminate\Database\QueryException;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Yajra\DataTables\Facades\DataTables;
 
 class ProductionDefaultController extends Controller
 {
-    private const DEFINITION = [
-        'table' => 'production_defaults',
-        'model' => 'ProductionDefault',
-        'title' => 'Production Defaults',
-        'children' => [
-        ],
-        'fields' => [
-            'cut_percent' => [
-                'label' => 'Default Cut %',
-                'type' => 'number',
-                'required' => true,
-                'options' => null,
-            ],
-        ],
-    ];
-
-    public function index(Request $request): View
+    public function index()
     {
-        $page = 'Master-Data-Setup/masters-kind-defaults';
-        $def = self::DEFINITION;
-        $q = trim((string) $request->query('q', ''));
-
-        $rows = ProductionDefault::query()
-            ->orderBy('id')
-            ->paginate(20)
-            ->withQueryString();
-
-        $options = [];
-
-        $edit = $request->query('edit') ? ProductionDefault::find($request->query('edit')) : null;
-
-        return view('pages.master-data-setup.masters-kind-defaults', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
+        return view('pages.master-data-setup.masters-kind-defaults');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function getdata(Request $request)
     {
-        ProductionDefault::create($this->validated($request->all()));
+        if ($request->ajax()) {
+            return DataTables::of(ProductionDefault::query())
+                ->addColumn('action', function ($row) {
+                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
 
-        return back()->with('ok', 'Saved.');
+                    $deleteBtn = '<form action="' . route('master-data-setup.masters-kind-defaults.distroy', $row->id) . '" method="POST" class="in delete-form">
+                        ' . csrf_field() . method_field('DELETE') . '
+                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
+                    </form>';
+
+                    return $editBtn . $deleteBtn;
+                })
+                ->rawColumns(['action'])
+                ->make(true);
+        }
     }
 
-    public function update(Request $request): RedirectResponse
+    public function store(Request $request)
     {
-        $row = ProductionDefault::findOrFail($request->route('id'));
-        $row->update($this->validated($request->all(), $row->id));
-
-        return redirect($request->route('back'))->with('ok', 'Changes saved.');
-    }
-
-    public function destroy(Request $request): RedirectResponse
-    {
-        $row = ProductionDefault::findOrFail($request->route('id'));
+        $request->validate([
+            'cut_percent' => 'required|numeric',
+        ]);
 
         try {
-            $row->delete();
-        } catch (QueryException) {
-            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
-        }
+            DB::beginTransaction();
 
-        return back()->with('ok', 'Deleted.');
+            ProductionDefault::create([
+                'cut_percent' => $request->cut_percent,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'Production Defaults Created Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
     }
 
-    public function template(Request $request): StreamedResponse
+    public function edit($id)
     {
-        $headers = ['cut_percent'];
+        $edit = ProductionDefault::findOrFail($id);
 
-        return response()->streamDownload(function () use ($headers): void {
-            echo implode(',', $headers)."\n";
+        return view('pages.master-data-setup.defaults-form', compact('edit'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $find = ProductionDefault::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'Production Defaults not found!'], 404);
+        }
+
+        $request->validate([
+            'cut_percent' => 'required|numeric',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $find->update([
+                'cut_percent' => $request->cut_percent,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'Production Defaults Updated Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
+    }
+
+    public function distroy($id)
+    {
+        $find = ProductionDefault::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'Production Defaults not found!'], 404);
+        }
+
+        try {
+            $find->delete();
+        } catch (\Exception $e) {
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Production Defaults Deleted Successfully!']);
+    }
+
+    public function template()
+    {
+        return response()->streamDownload(function () {
+            echo "cut_percent\n";
         }, 'production_defaults.csv');
     }
 
-    public function import(Request $request): RedirectResponse
+    public function import(Request $request)
     {
         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
-        $headers = array_map(fn (string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+        $headers = array_map(fn($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
 
-        DB::transaction(function () use ($handle, $headers): void {
+        DB::transaction(function () use ($handle, $headers) {
             $line = 1;
+
             while (($cells = fgetcsv($handle, escape: '')) !== false) {
                 $line++;
+
                 if (count($cells) !== count($headers)) {
                     continue;
                 }
 
                 $row = array_combine($headers, $cells);
 
-                try {
-                    ProductionDefault::create($this->validated($row));
-                } catch (ValidationException $exception) {
-                    throw ValidationException::withMessages(['file' => "Line {$line}: ".$exception->getMessage()]);
+                $validator = Validator::make($row, [
+                    'cut_percent' => 'required|numeric',
+                ]);
+
+                if ($validator->fails()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'file' => "Line {$line}: " . $validator->errors()->first(),
+                    ]);
                 }
+
+                ProductionDefault::create($validator->validated());
             }
         });
+
         fclose($handle);
 
         return back()->with('ok', 'Imported.');
-    }
-
-    private function validated(array $input, ?int $id = null): array
-    {
-        return Validator::make($input, [
-            'cut_percent' => ['required', 'numeric'],
-        ], [], [
-            'cut_percent' => 'Default Cut %',
-        ])->validate();
     }
 }

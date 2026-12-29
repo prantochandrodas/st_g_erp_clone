@@ -4,220 +4,206 @@ namespace App\Http\Controllers\MasterDataSetup;
 
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
-use Illuminate\Database\QueryException;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Yajra\DataTables\Facades\DataTables;
 
 class EmployeeController extends Controller
 {
-    private const DEFINITION = [
-        'table' => 'employees',
-        'model' => 'Employee',
-        'title' => 'Employee',
-        'children' => [
-        ],
-        'fields' => [
-            'employee_id' => [
-                'label' => 'Employee ID',
-                'type' => 'text',
-                'required' => true,
-                'options' => null,
-            ],
-            'name' => [
-                'label' => 'Name',
-                'type' => 'text',
-                'required' => true,
-                'options' => null,
-            ],
-            'designation' => [
-                'label' => 'Designation',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'grade' => [
-                'label' => 'Grade',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'section' => [
-                'label' => 'Section',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'floor' => [
-                'label' => 'Floor',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'line' => [
-                'label' => 'Line',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'join_date' => [
-                'label' => 'Join date',
-                'type' => 'date',
-                'required' => false,
-                'options' => null,
-            ],
-            'phone' => [
-                'label' => 'Phone',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'status' => [
-                'label' => 'Status',
-                'type' => 'list',
-                'required' => false,
-                'options' => [
-                    0 => 'Active',
-                    1 => 'Inactive',
-                ],
-            ],
-        ],
-    ];
-
-    public function index(Request $request): View
+    public function index()
     {
-        $page = 'Master-Data-Setup/capacity-employees';
-        $def = self::DEFINITION;
-        $q = trim((string) $request->query('q', ''));
-
-        $rows = Employee::query()
-            ->when($q !== '', function ($query) use ($q): void {
-                $query->where(function ($search) use ($q): void {
-                    $search->where('employee_id', 'like', "%{$q}%");
-                    $search->orWhere('name', 'like', "%{$q}%");
-                    $search->orWhere('designation', 'like', "%{$q}%");
-                    $search->orWhere('grade', 'like', "%{$q}%");
-                    $search->orWhere('section', 'like', "%{$q}%");
-                    $search->orWhere('floor', 'like', "%{$q}%");
-                    $search->orWhere('line', 'like', "%{$q}%");
-                    $search->orWhere('phone', 'like', "%{$q}%");
-                    $search->orWhere('status', 'like', "%{$q}%");
-                });
-            })
-            ->orderBy('id')
-            ->paginate(20)
-            ->withQueryString();
-
-        $options = [
-            'status' => [
-                'Active' => 'Active',
-                'Inactive' => 'Inactive',
-            ],
-        ];
-
-        $edit = $request->query('edit') ? Employee::find($request->query('edit')) : null;
-
-        return view('pages.master-data-setup.capacity-employees', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
+        return view('pages.master-data-setup.capacity-employees', $this->options());
     }
 
-    public function store(Request $request): RedirectResponse
+    public function getdata(Request $request)
     {
-        Employee::create($this->validated($request->all()));
+        if ($request->ajax()) {
+            return DataTables::of(Employee::query())
+                ->addColumn('action', function ($row) {
+                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
 
-        return back()->with('ok', 'Saved.');
+                    $deleteBtn = '<form action="' . route('master-data-setup.capacity-employees.distroy', $row->id) . '" method="POST" class="in delete-form">
+                        ' . csrf_field() . method_field('DELETE') . '
+                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
+                    </form>';
+
+                    return $editBtn . $deleteBtn;
+                })
+                ->rawColumns(['action'])
+                ->make(true);
+        }
     }
 
-    public function update(Request $request): RedirectResponse
+    public function store(Request $request)
     {
-        $row = Employee::findOrFail($request->route('id'));
-        $row->update($this->validated($request->all(), $row->id));
-
-        return redirect($request->route('back'))->with('ok', 'Changes saved.');
-    }
-
-    public function destroy(Request $request): RedirectResponse
-    {
-        $row = Employee::findOrFail($request->route('id'));
+        $request->validate([
+            'employee_id' => 'required|string|max:255|unique:employees,employee_id',
+            'name' => 'required|string|max:255',
+            'designation' => 'nullable|string|max:255',
+            'grade' => 'nullable|string|max:255',
+            'section' => 'nullable|string|max:255',
+            'floor' => 'nullable|string|max:255',
+            'line' => 'nullable|string|max:255',
+            'join_date' => 'nullable|date',
+            'phone' => 'nullable|string|max:255',
+            'status' => 'nullable|in:Active,Inactive',
+        ]);
 
         try {
-            $row->delete();
-        } catch (QueryException) {
-            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
-        }
+            DB::beginTransaction();
 
-        return back()->with('ok', 'Deleted.');
+            Employee::create([
+                'employee_id' => $request->employee_id,
+                'name' => $request->name,
+                'designation' => $request->designation,
+                'grade' => $request->grade,
+                'section' => $request->section,
+                'floor' => $request->floor,
+                'line' => $request->line,
+                'join_date' => $request->join_date,
+                'phone' => $request->phone,
+                'status' => $request->status,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'Employee Created Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
     }
 
-    public function template(Request $request): StreamedResponse
+    public function edit($id)
     {
-        $headers = ['employee_id', 'name', 'designation', 'grade', 'section', 'floor', 'line', 'join_date', 'phone', 'status'];
+        $edit = Employee::findOrFail($id);
 
-        return response()->streamDownload(function () use ($headers): void {
-            echo implode(',', $headers)."\n";
+        return view('pages.master-data-setup.employees-form', ['edit' => $edit] + $this->options());
+    }
+
+    public function update(Request $request, $id)
+    {
+        $find = Employee::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'Employee not found!'], 404);
+        }
+
+        $request->validate([
+            'employee_id' => 'required|string|max:255|unique:employees,employee_id,' . $find->id,
+            'name' => 'required|string|max:255',
+            'designation' => 'nullable|string|max:255',
+            'grade' => 'nullable|string|max:255',
+            'section' => 'nullable|string|max:255',
+            'floor' => 'nullable|string|max:255',
+            'line' => 'nullable|string|max:255',
+            'join_date' => 'nullable|date',
+            'phone' => 'nullable|string|max:255',
+            'status' => 'nullable|in:Active,Inactive',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $find->update([
+                'employee_id' => $request->employee_id,
+                'name' => $request->name,
+                'designation' => $request->designation,
+                'grade' => $request->grade,
+                'section' => $request->section,
+                'floor' => $request->floor,
+                'line' => $request->line,
+                'join_date' => $request->join_date,
+                'phone' => $request->phone,
+                'status' => $request->status,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'Employee Updated Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
+    }
+
+    public function distroy($id)
+    {
+        $find = Employee::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'Employee not found!'], 404);
+        }
+
+        try {
+            $find->delete();
+        } catch (\Exception $e) {
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Employee Deleted Successfully!']);
+    }
+
+    public function template()
+    {
+        return response()->streamDownload(function () {
+            echo "employee_id,name,designation,grade,section,floor,line,join_date,phone,status\n";
         }, 'employees.csv');
     }
 
-    public function import(Request $request): RedirectResponse
+    public function import(Request $request)
     {
         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
-        $headers = array_map(fn (string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+        $headers = array_map(fn($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
 
-        DB::transaction(function () use ($handle, $headers): void {
+        DB::transaction(function () use ($handle, $headers) {
             $line = 1;
+
             while (($cells = fgetcsv($handle, escape: '')) !== false) {
                 $line++;
+
                 if (count($cells) !== count($headers)) {
                     continue;
                 }
 
                 $row = array_combine($headers, $cells);
 
-                try {
-                    Employee::create($this->validated($row));
-                } catch (ValidationException $exception) {
-                    throw ValidationException::withMessages(['file' => "Line {$line}: ".$exception->getMessage()]);
+                $validator = Validator::make($row, [
+                    'employee_id' => 'required|string|max:255|unique:employees,employee_id',
+                    'name' => 'required|string|max:255',
+                    'designation' => 'nullable|string|max:255',
+                    'grade' => 'nullable|string|max:255',
+                    'section' => 'nullable|string|max:255',
+                    'floor' => 'nullable|string|max:255',
+                    'line' => 'nullable|string|max:255',
+                    'join_date' => 'nullable|date',
+                    'phone' => 'nullable|string|max:255',
+                    'status' => 'nullable|in:Active,Inactive',
+                ]);
+
+                if ($validator->fails()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'file' => "Line {$line}: " . $validator->errors()->first(),
+                    ]);
                 }
+
+                Employee::create($validator->validated());
             }
         });
+
         fclose($handle);
 
         return back()->with('ok', 'Imported.');
     }
 
-    private function validated(array $input, ?int $id = null): array
+    private function options(): array
     {
-        return Validator::make($input, [
-            'employee_id' => ['required', 'string', 'max:255', Rule::unique('employees', 'employee_id')->ignore($id)],
-            'name' => ['required', 'string', 'max:255'],
-            'designation' => ['nullable', 'string', 'max:255'],
-            'grade' => ['nullable', 'string', 'max:255'],
-            'section' => ['nullable', 'string', 'max:255'],
-            'floor' => ['nullable', 'string', 'max:255'],
-            'line' => ['nullable', 'string', 'max:255'],
-            'join_date' => ['nullable', 'date'],
-            'phone' => ['nullable', 'string', 'max:255'],
-            'status' => ['nullable', Rule::in([
-                0 => 'Active',
-                1 => 'Inactive',
-            ])],
-        ], [], [
-            'employee_id' => 'Employee ID',
-            'name' => 'Name',
-            'designation' => 'Designation',
-            'grade' => 'Grade',
-            'section' => 'Section',
-            'floor' => 'Floor',
-            'line' => 'Line',
-            'join_date' => 'Join date',
-            'phone' => 'Phone',
-            'status' => 'Status',
-        ])->validate();
+        return [
+            'statuses' => ['Active' => 'Active', 'Inactive' => 'Inactive'],
+        ];
     }
 }
