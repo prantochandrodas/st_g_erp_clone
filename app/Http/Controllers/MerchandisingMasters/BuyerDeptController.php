@@ -4,183 +4,223 @@ namespace App\Http\Controllers\MerchandisingMasters;
 
 use App\Http\Controllers\Controller;
 use App\Models\BuyerDept;
-use Illuminate\Database\QueryException;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Yajra\DataTables\Facades\DataTables;
 
 class BuyerDeptController extends Controller
 {
-    private const DEFINITION = [
-        'table' => 'buyer_depts',
-        'model' => 'BuyerDept',
-        'title' => 'Buyer Department',
-        'children' => [
-        ],
-        'fields' => [
-            'pbuyer_id' => [
-                'label' => 'Buyer',
-                'type' => 'select',
-                'required' => false,
-                'options' => 'pbuyers',
-            ],
-            'no' => [
-                'label' => 'Dept No',
-                'type' => 'text',
-                'required' => true,
-                'options' => null,
-            ],
-            'name' => [
-                'label' => 'Buyer Dept.',
-                'type' => 'text',
-                'required' => true,
-                'options' => null,
-            ],
-            'dept_code' => [
-                'label' => 'Dept. Code',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'acc_holder_id' => [
-                'label' => 'A/C Holder',
-                'type' => 'select',
-                'required' => false,
-                'options' => 'acc_holders',
-            ],
-            'is_active' => [
-                'label' => 'Active',
-                'type' => 'bool',
-                'required' => false,
-                'options' => null,
-            ],
-        ],
-    ];
-
-    public function index(Request $request): View
+    public function index()
     {
-        $page = 'Merchandising-Masters/masters-kind-buyerdept';
-        $def = self::DEFINITION;
-        $q = trim((string) $request->query('q', ''));
-
-        $rows = BuyerDept::query()
-            ->when($q !== '', function ($query) use ($q): void {
-                $query->where(function ($search) use ($q): void {
-                    $search->where('no', 'like', "%{$q}%");
-                    $search->orWhere('name', 'like', "%{$q}%");
-                    $search->orWhere('dept_code', 'like', "%{$q}%");
-                });
-            })
-            ->orderBy('id')
-            ->paginate(20)
-            ->withQueryString();
-
-        $options = [
-            'pbuyer_id' => DB::table('pbuyers')->orderBy('name')->pluck('name', 'id')->all(),
-            'acc_holder_id' => DB::table('acc_holders')->orderBy('name')->pluck('name', 'id')->all(),
-        ];
-
-        $edit = $request->query('edit') ? BuyerDept::find($request->query('edit')) : null;
-
-        return view('pages.merchandising-masters.masters-kind-buyerdept', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
+        return view('pages.merchandising-masters.masters-kind-buyerdept', $this->options());
     }
 
-    public function store(Request $request): JsonResponse
+    public function getdata(Request $request)
     {
-        BuyerDept::create($this->validated($request->all()));
+        if ($request->ajax()) {
+            $pbuyers = DB::table('pbuyers')->pluck('name', 'id');
+            $accHolders = DB::table('acc_holders')->pluck('name', 'id');
 
-        return response()->json(['message' => 'Created Successfully!']);
+            return DataTables::of(BuyerDept::query())
+                ->editColumn('pbuyer_id', function ($row) use ($pbuyers) {
+                    return $pbuyers[$row->pbuyer_id] ?? '—';
+                })
+                ->editColumn('acc_holder_id', function ($row) use ($accHolders) {
+                    return $accHolders[$row->acc_holder_id] ?? '—';
+                })
+                ->editColumn('is_active', function ($row) {
+                    return $row->is_active ? 'Yes' : 'No';
+                })
+                ->addColumn('action', function ($row) {
+                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+
+                    $statusBtn = '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
+                        . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
+
+                    $deleteBtn = '<form action="' . route('merchandising-masters.masters-kind-buyerdept.distroy', $row->id) . '" method="POST" class="in delete-form">
+                        ' . csrf_field() . method_field('DELETE') . '
+                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
+                    </form>';
+
+                    return $editBtn . $statusBtn . $deleteBtn;
+                })
+                ->rawColumns(['action'])
+                ->make(true);
+        }
     }
 
-    public function update(Request $request): JsonResponse
+    public function store(Request $request)
     {
-        $row = BuyerDept::findOrFail($request->route('id'));
-        $row->update($this->validated($request->all(), $row->id));
-
-        return response()->json(['message' => 'Updated Successfully!']);
-    }
-
-    public function destroy(Request $request): JsonResponse
-    {
-        $row = BuyerDept::findOrFail($request->route('id'));
+        $request->validate([
+            'pbuyer_id' => 'nullable|exists:pbuyers,id',
+            'no' => 'required|string|max:255',
+            'name' => 'required|string|max:255',
+            'dept_code' => 'nullable|string|max:255',
+            'acc_holder_id' => 'nullable|exists:acc_holders,id',
+            'is_active' => 'nullable|boolean',
+        ]);
 
         try {
-            $row->delete();
-        } catch (QueryException) {
-            return response()->json(['message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
-        }
+            DB::beginTransaction();
 
-        return response()->json(['message' => 'Deleted Successfully!']);
+            BuyerDept::create([
+                'pbuyer_id' => $request->pbuyer_id,
+                'no' => $request->no,
+                'name' => $request->name,
+                'dept_code' => $request->dept_code,
+                'acc_holder_id' => $request->acc_holder_id,
+                'is_active' => $request->is_active ?? 1,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'Buyer Department Created Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
     }
 
-    public function template(Request $request): StreamedResponse
+    public function edit($id)
     {
-        $headers = ['pbuyer_id', 'no', 'name', 'dept_code', 'acc_holder_id', 'is_active'];
+        $edit = BuyerDept::findOrFail($id);
 
-        return response()->streamDownload(function () use ($headers): void {
-            echo implode(',', $headers)."\n";
+        return view('pages.merchandising-masters.buyerdept-form', ['edit' => $edit] + $this->options());
+    }
+
+    public function update(Request $request, $id)
+    {
+        $find = BuyerDept::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'Buyer Department not found!'], 404);
+        }
+
+        $request->validate([
+            'pbuyer_id' => 'nullable|exists:pbuyers,id',
+            'no' => 'required|string|max:255',
+            'name' => 'required|string|max:255',
+            'dept_code' => 'nullable|string|max:255',
+            'acc_holder_id' => 'nullable|exists:acc_holders,id',
+            'is_active' => 'nullable|boolean',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $find->update([
+                'pbuyer_id' => $request->pbuyer_id,
+                'no' => $request->no,
+                'name' => $request->name,
+                'dept_code' => $request->dept_code,
+                'acc_holder_id' => $request->acc_holder_id,
+                'is_active' => $request->is_active ?? $find->is_active,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'Buyer Department Updated Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
+    }
+
+    public function statusUpdate($id)
+    {
+        $find = BuyerDept::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'Buyer Department not found!'], 404);
+        }
+
+        $find->update(['is_active' => ! $find->is_active]);
+
+        return response()->json(['success' => true, 'message' => 'Status Updated Successfully!']);
+    }
+
+    public function distroy($id)
+    {
+        $find = BuyerDept::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'Buyer Department not found!'], 404);
+        }
+
+        try {
+            $find->delete();
+        } catch (\Exception $e) {
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Buyer Department Deleted Successfully!']);
+    }
+
+    public function template()
+    {
+        return response()->streamDownload(function () {
+            echo "pbuyer_id,no,name,dept_code,acc_holder_id,is_active\n";
         }, 'buyer_depts.csv');
     }
 
-    public function import(Request $request): RedirectResponse
+    public function import(Request $request)
     {
         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
-        $headers = array_map(fn (string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+        $headers = array_map(fn($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
 
-        DB::transaction(function () use ($handle, $headers): void {
+        DB::transaction(function () use ($handle, $headers) {
             $line = 1;
+
             while (($cells = fgetcsv($handle, escape: '')) !== false) {
                 $line++;
+
                 if (count($cells) !== count($headers)) {
                     continue;
                 }
 
                 $row = array_combine($headers, $cells);
 
-                if (! empty($row['pbuyer_id'])) {
-                    $row['pbuyer_id'] = DB::table('pbuyers')->where('name', $row['pbuyer_id'])->value('id') ?? 0;
+                $row = array_merge($row, empty($row['pbuyer_id']) ? [] : [
+                    'pbuyer_id' => DB::table('pbuyers')->where('name', $row['pbuyer_id'])->value('id') ?? 0,
+                ]);
+
+                $row = array_merge($row, empty($row['acc_holder_id']) ? [] : [
+                    'acc_holder_id' => DB::table('acc_holders')->where('name', $row['acc_holder_id'])->value('id') ?? 0,
+                ]);
+
+                $validator = Validator::make($row, [
+                    'pbuyer_id' => 'nullable|exists:pbuyers,id',
+                    'no' => 'required|string|max:255',
+                    'name' => 'required|string|max:255',
+                    'dept_code' => 'nullable|string|max:255',
+                    'acc_holder_id' => 'nullable|exists:acc_holders,id',
+                    'is_active' => 'nullable|boolean',
+                ]);
+
+                if ($validator->fails()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'file' => "Line {$line}: " . $validator->errors()->first(),
+                    ]);
                 }
 
-                if (! empty($row['acc_holder_id'])) {
-                    $row['acc_holder_id'] = DB::table('acc_holders')->where('name', $row['acc_holder_id'])->value('id') ?? 0;
-                }
-
-                try {
-                    BuyerDept::create($this->validated($row));
-                } catch (ValidationException $exception) {
-                    throw ValidationException::withMessages(['file' => "Line {$line}: ".$exception->getMessage()]);
-                }
+                BuyerDept::create($validator->validated());
             }
         });
+
         fclose($handle);
 
         return back()->with('ok', 'Imported.');
     }
 
-    private function validated(array $input, ?int $id = null): array
+    private function options(): array
     {
-        return Validator::make($input, [
-            'pbuyer_id' => ['nullable', Rule::exists('pbuyers', 'id')],
-            'no' => ['required', 'string', 'max:255'],
-            'name' => ['required', 'string', 'max:255'],
-            'dept_code' => ['nullable', 'string', 'max:255'],
-            'acc_holder_id' => ['nullable', Rule::exists('acc_holders', 'id')],
-            'is_active' => ['nullable', 'boolean'],
-        ], [], [
-            'pbuyer_id' => 'Buyer',
-            'no' => 'Dept No',
-            'name' => 'Buyer Dept.',
-            'dept_code' => 'Dept. Code',
-            'acc_holder_id' => 'A/C Holder',
-            'is_active' => 'Active',
-        ])->validate();
+        return [
+            'pbuyers' => DB::table('pbuyers')->orderBy('name')->pluck('name', 'id'),
+            'accHolders' => DB::table('acc_holders')->orderBy('name')->pluck('name', 'id'),
+        ];
     }
 }

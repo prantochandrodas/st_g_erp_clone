@@ -29,6 +29,7 @@
         <link rel="stylesheet" href="{{ asset('assets/css/copyright-footer.css') }}">
         <link href="{{ asset('assets/css/responsive.css') }}" rel="stylesheet" />
         <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css">
+        <link href="{{ asset('assets/css/select2.min.css') }}" rel="stylesheet" />
         <link href="{{ asset('assets/css/masters.css') }}" rel="stylesheet" />
     @else
         @yield('head')
@@ -96,6 +97,7 @@
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
     <script src="{{ asset('assets/js/sweetalert2.all.min.js') }}"></script>
+    <script src="{{ asset('assets/js/select2.min.js') }}"></script>
     @stack('scripts')
 @else
     @yield('content')
