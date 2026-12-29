@@ -8,6 +8,8 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -16,8 +18,24 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Yajra\DataTables\Facades\DataTables;
 
-class OrderTypeController extends Controller
+class OrderTypeController extends Controller implements HasMiddleware
 {
+    private const MENU_URL = 'Merchandising-Masters/masters-kind-ordertype';
+
+    public static function middleware(): array
+    {
+        return [
+            'auth',
+            new Middleware('permission:merchandising-masters.masters-kind-ordertype.view', only: ['index', 'getdata']),
+            new Middleware('permission:merchandising-masters.masters-kind-ordertype.create', only: ['store']),
+            new Middleware('permission:merchandising-masters.masters-kind-ordertype.edit', only: ['edit', 'update']),
+            new Middleware('permission:merchandising-masters.masters-kind-ordertype.status', only: ['statusUpdate']),
+            new Middleware('permission:merchandising-masters.masters-kind-ordertype.delete', only: ['destroy']),
+            new Middleware('permission:merchandising-masters.masters-kind-ordertype.template', only: ['template']),
+            new Middleware('permission:merchandising-masters.masters-kind-ordertype.import', only: ['import']),
+        ];
+    }
+
     public function index(): View
     {
         return view('pages.merchandising-masters.masters-kind-ordertype');
@@ -29,10 +47,10 @@ class OrderTypeController extends Controller
             abort(404);
         }
 
-        $permUser = auth()->user();
-        $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-ordertype', 'edit');
-        $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-ordertype', 'status');
-        $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-ordertype', 'delete');
+        $permissions = $this->permissions();
+        $canEdit = $permissions['canEdit'];
+        $canStatus = $permissions['canStatus'];
+        $canDelete = $permissions['canDelete'];
 
         return DataTables::of(OrderType::query()->orderByDesc('id'))
             ->editColumn('is_active', function (OrderType $row): string {
@@ -195,5 +213,24 @@ class OrderTypeController extends Controller
         fclose($handle);
 
         return back()->with('ok', 'Imported.');
+    }
+
+    /**
+     * Resolve granular Spatie permissions for this controller.
+     *
+     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
+     */
+    private function permissions(): array
+    {
+        $user = auth()->user();
+
+        return [
+            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
+            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
+            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
+            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
+            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
+            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
+        ];
     }
 }

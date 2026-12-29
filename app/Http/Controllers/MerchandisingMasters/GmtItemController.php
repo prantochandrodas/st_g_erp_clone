@@ -5,13 +5,31 @@ namespace App\Http\Controllers\MerchandisingMasters;
 use App\Http\Controllers\Controller;
 use App\Models\GmtItem;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
-class GmtItemController extends Controller
+class GmtItemController extends Controller implements HasMiddleware
 {
+    private const MENU_URL = 'Merchandising-Masters/masters-kind-gmtitem';
+
+    public static function middleware(): array
+    {
+        return [
+            'auth',
+            new Middleware('permission:merchandising-masters.masters-kind-gmtitem.view', only: ['index', 'getdata']),
+            new Middleware('permission:merchandising-masters.masters-kind-gmtitem.create', only: ['store']),
+            new Middleware('permission:merchandising-masters.masters-kind-gmtitem.edit', only: ['edit', 'update']),
+            new Middleware('permission:merchandising-masters.masters-kind-gmtitem.status', only: ['statusUpdate']),
+            new Middleware('permission:merchandising-masters.masters-kind-gmtitem.delete', only: ['distroy']),
+            new Middleware('permission:merchandising-masters.masters-kind-gmtitem.template', only: ['template']),
+            new Middleware('permission:merchandising-masters.masters-kind-gmtitem.import', only: ['import']),
+        ];
+    }
+
     public function index()
     {
         return view('pages.merchandising-masters.masters-kind-gmtitem');
@@ -21,10 +39,10 @@ class GmtItemController extends Controller
     {
         if ($request->ajax()) {
 
-            $permUser = auth()->user();
-            $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-gmtitem', 'edit');
-            $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-gmtitem', 'status');
-            $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-gmtitem', 'delete');
+            $permissions = $this->permissions();
+            $canEdit = $permissions['canEdit'];
+            $canStatus = $permissions['canStatus'];
+            $canDelete = $permissions['canDelete'];
 
             return DataTables::of(GmtItem::query()->orderByDesc('id'))
                 ->editColumn('is_active', function ($row) {
@@ -207,5 +225,24 @@ class GmtItemController extends Controller
         fclose($handle);
 
         return back()->with('ok', 'Imported.');
+    }
+
+    /**
+     * Resolve granular Spatie permissions for this controller.
+     *
+     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
+     */
+    private function permissions(): array
+    {
+        $user = auth()->user();
+
+        return [
+            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
+            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
+            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
+            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
+            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
+            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
+        ];
     }
 }

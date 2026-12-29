@@ -6,23 +6,19 @@
 @section('page')
     @include('partials.masters-tabs')
 
-    @php($permUser = auth()->user())
-    @php($canCreate = $permUser->canMenu('Merchandising-Masters/masters-kind-accholder', 'create'))
-    @php($canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-accholder', 'edit'))
-
-    @if ($canCreate)
+    @can('merchandising-masters.masters-kind-accholder.create')
         <section class="md-card md-toolbar">
-        <button type="button" id="addAccHolder">Add A/C Holder</button>
-    </section>
-    @endif
+            <button type="button" id="addAccHolder">Add A/C Holder</button>
+        </section>
+    @endcan
 
-    @if ($canCreate || $canEdit)
+    @canany(['merchandising-masters.masters-kind-accholder.create', 'merchandising-masters.masters-kind-accholder.edit'])
         <dialog id="accHolderModal" class="md-dialog">
-        <div id="accHolderFormBox">
-            @include('pages.merchandising-masters.accholder-form', ['edit' => null])
-        </div>
-    </dialog>
-    @endif
+            <div id="accHolderFormBox">
+                @include('pages.merchandising-masters.accholder-form', ['edit' => null])
+            </div>
+        </dialog>
+    @endcanany
 
     {{-- Download template ar Import CSV apatoto bondho
     <section class="md-card">

@@ -1,0 +1,1850 @@
+diff --git a/app/Http/Controllers/MerchandisingMasters/AccHolderController.php b/app/Http/Controllers/MerchandisingMasters/AccHolderController.php
+index aca650b..f72470d 100644
+--- a/app/Http/Controllers/MerchandisingMasters/AccHolderController.php
++++ b/app/Http/Controllers/MerchandisingMasters/AccHolderController.php
+@@ -5,13 +5,31 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\AccHolder;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Illuminate\Validation\ValidationException;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class AccHolderController extends Controller
++class AccHolderController extends Controller implements HasMiddleware
+ {
++    private const MENU_URL = 'Merchandising-Masters/masters-kind-accholder';
++
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:merchandising-masters.masters-kind-accholder.view', only: ['index', 'getdata']),
++            new Middleware('permission:merchandising-masters.masters-kind-accholder.create', only: ['store']),
++            new Middleware('permission:merchandising-masters.masters-kind-accholder.edit', only: ['edit', 'update']),
++            new Middleware('permission:merchandising-masters.masters-kind-accholder.status', only: ['statusUpdate']),
++            new Middleware('permission:merchandising-masters.masters-kind-accholder.delete', only: ['distroy']),
++            new Middleware('permission:merchandising-masters.masters-kind-accholder.template', only: ['template']),
++            new Middleware('permission:merchandising-masters.masters-kind-accholder.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.merchandising-masters.masters-kind-accholder');
+@@ -21,10 +39,10 @@ public function getdata(Request $request)
+     {
+         if ($request->ajax()) {
+ 
+-            $permUser = auth()->user();
+-            $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-accholder', 'edit');
+-            $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-accholder', 'status');
+-            $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-accholder', 'delete');
++            $permissions = $this->permissions();
++            $canEdit = $permissions['canEdit'];
++            $canStatus = $permissions['canStatus'];
++            $canDelete = $permissions['canDelete'];
+ 
+             return DataTables::of(AccHolder::query()->orderByDesc('id'))
+                 ->editColumn('is_active', function ($row) {
+@@ -217,4 +235,23 @@ public function import(Request $request)
+ 
+         return back()->with('ok', 'Imported.');
+     }
++
++    /**
++     * Resolve granular Spatie permissions for this controller.
++     *
++     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
++     */
++    private function permissions(): array
++    {
++        $user = auth()->user();
++
++        return [
++            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
++            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
++            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
++            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
++            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
++            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
++        ];
++    }
+ }
+diff --git a/app/Http/Controllers/MerchandisingMasters/BuyerDeptController.php b/app/Http/Controllers/MerchandisingMasters/BuyerDeptController.php
+index 3eb4ecb..34945b7 100644
+--- a/app/Http/Controllers/MerchandisingMasters/BuyerDeptController.php
++++ b/app/Http/Controllers/MerchandisingMasters/BuyerDeptController.php
+@@ -5,13 +5,31 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\BuyerDept;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Illuminate\Validation\ValidationException;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class BuyerDeptController extends Controller
++class BuyerDeptController extends Controller implements HasMiddleware
+ {
++    private const MENU_URL = 'Merchandising-Masters/masters-kind-buyerdept';
++
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.view', only: ['index', 'getdata']),
++            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.create', only: ['store']),
++            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.edit', only: ['edit', 'update']),
++            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.status', only: ['statusUpdate']),
++            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.delete', only: ['distroy']),
++            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.template', only: ['template']),
++            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.merchandising-masters.masters-kind-buyerdept', $this->options());
+@@ -22,10 +40,10 @@ public function getdata(Request $request)
+         if ($request->ajax()) {
+             $pbuyers = DB::table('pbuyers')->pluck('name', 'id');
+             $accHolders = DB::table('acc_holders')->pluck('name', 'id');
+-            $permUser = auth()->user();
+-            $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-buyerdept', 'edit');
+-            $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-buyerdept', 'status');
+-            $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-buyerdept', 'delete');
++            $permissions = $this->permissions();
++            $canEdit = $permissions['canEdit'];
++            $canStatus = $permissions['canStatus'];
++            $canDelete = $permissions['canDelete'];
+ 
+             return DataTables::of(BuyerDept::query()->orderByDesc('id'))
+                 ->editColumn('pbuyer_id', function ($row) use ($pbuyers) {
+@@ -241,4 +259,23 @@ private function options(): array
+             'accHolders' => DB::table('acc_holders')->orderBy('name')->pluck('name', 'id'),
+         ];
+     }
++
++    /**
++     * Resolve granular Spatie permissions for this controller.
++     *
++     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
++     */
++    private function permissions(): array
++    {
++        $user = auth()->user();
++
++        return [
++            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
++            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
++            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
++            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
++            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
++            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
++        ];
++    }
+ }
+diff --git a/app/Http/Controllers/MerchandisingMasters/CompanyController.php b/app/Http/Controllers/MerchandisingMasters/CompanyController.php
+index 41188ae..45fbfef 100644
+--- a/app/Http/Controllers/MerchandisingMasters/CompanyController.php
++++ b/app/Http/Controllers/MerchandisingMasters/CompanyController.php
+@@ -5,13 +5,31 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\Company;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Illuminate\Validation\ValidationException;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class CompanyController extends Controller
++class CompanyController extends Controller implements HasMiddleware
+ {
++    private const MENU_URL = 'Merchandising-Masters/masters-kind-company';
++
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:merchandising-masters.masters-kind-company.view', only: ['index', 'getdata']),
++            new Middleware('permission:merchandising-masters.masters-kind-company.create', only: ['store']),
++            new Middleware('permission:merchandising-masters.masters-kind-company.edit', only: ['edit', 'update']),
++            new Middleware('permission:merchandising-masters.masters-kind-company.status', only: ['statusUpdate']),
++            new Middleware('permission:merchandising-masters.masters-kind-company.delete', only: ['distroy']),
++            new Middleware('permission:merchandising-masters.masters-kind-company.template', only: ['template']),
++            new Middleware('permission:merchandising-masters.masters-kind-company.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.merchandising-masters.masters-kind-company');
+@@ -20,10 +38,10 @@ public function index()
+     public function getdata(Request $request)
+     {
+         if ($request->ajax()) {
+-            $permUser = auth()->user();
+-            $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-company', 'edit');
+-            $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-company', 'status');
+-            $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-company', 'delete');
++            $permissions = $this->permissions();
++            $canEdit = $permissions['canEdit'];
++            $canStatus = $permissions['canStatus'];
++            $canDelete = $permissions['canDelete'];
+ 
+             return DataTables::of(Company::query()->orderByDesc('id'))
+                 ->editColumn('is_active', function ($row) {
+@@ -205,4 +223,23 @@ public function import(Request $request)
+ 
+         return back()->with('ok', 'Imported.');
+     }
++
++    /**
++     * Resolve granular Spatie permissions for this controller.
++     *
++     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
++     */
++    private function permissions(): array
++    {
++        $user = auth()->user();
++
++        return [
++            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
++            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
++            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
++            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
++            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
++            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
++        ];
++    }
+ }
+diff --git a/app/Http/Controllers/MerchandisingMasters/CurrencyController.php b/app/Http/Controllers/MerchandisingMasters/CurrencyController.php
+index 01a7732..824af12 100644
+--- a/app/Http/Controllers/MerchandisingMasters/CurrencyController.php
++++ b/app/Http/Controllers/MerchandisingMasters/CurrencyController.php
+@@ -8,6 +8,8 @@
+ use Illuminate\Http\JsonResponse;
+ use Illuminate\Http\RedirectResponse;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Illuminate\Validation\Rule;
+@@ -16,8 +18,24 @@
+ use Symfony\Component\HttpFoundation\StreamedResponse;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class CurrencyController extends Controller
++class CurrencyController extends Controller implements HasMiddleware
+ {
++    private const MENU_URL = 'Merchandising-Masters/masters-kind-currency';
++
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:merchandising-masters.masters-kind-currency.view', only: ['index', 'getdata']),
++            new Middleware('permission:merchandising-masters.masters-kind-currency.create', only: ['store']),
++            new Middleware('permission:merchandising-masters.masters-kind-currency.edit', only: ['edit', 'update']),
++            new Middleware('permission:merchandising-masters.masters-kind-currency.status', only: ['statusUpdate']),
++            new Middleware('permission:merchandising-masters.masters-kind-currency.delete', only: ['destroy']),
++            new Middleware('permission:merchandising-masters.masters-kind-currency.template', only: ['template']),
++            new Middleware('permission:merchandising-masters.masters-kind-currency.import', only: ['import']),
++        ];
++    }
++
+     public function index(): View
+     {
+         return view('pages.merchandising-masters.masters-kind-currency');
+@@ -29,10 +47,10 @@ public function getdata(Request $request): JsonResponse
+             abort(404);
+         }
+ 
+-        $permUser = auth()->user();
+-        $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-currency', 'edit');
+-        $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-currency', 'status');
+-        $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-currency', 'delete');
++        $permissions = $this->permissions();
++        $canEdit = $permissions['canEdit'];
++        $canStatus = $permissions['canStatus'];
++        $canDelete = $permissions['canDelete'];
+ 
+         return DataTables::of(Currency::query()->orderByDesc('id'))
+             ->editColumn('is_active', function (Currency $row): string {
+@@ -210,4 +228,23 @@ public function import(Request $request): RedirectResponse
+ 
+         return back()->with('ok', 'Imported.');
+     }
++
++    /**
++     * Resolve granular Spatie permissions for this controller.
++     *
++     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
++     */
++    private function permissions(): array
++    {
++        $user = auth()->user();
++
++        return [
++            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
++            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
++            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
++            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
++            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
++            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
++        ];
++    }
+ }
+diff --git a/app/Http/Controllers/MerchandisingMasters/GmtItemController.php b/app/Http/Controllers/MerchandisingMasters/GmtItemController.php
+index 0411d20..bf108ae 100644
+--- a/app/Http/Controllers/MerchandisingMasters/GmtItemController.php
++++ b/app/Http/Controllers/MerchandisingMasters/GmtItemController.php
+@@ -5,13 +5,31 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\GmtItem;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Illuminate\Validation\ValidationException;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class GmtItemController extends Controller
++class GmtItemController extends Controller implements HasMiddleware
+ {
++    private const MENU_URL = 'Merchandising-Masters/masters-kind-gmtitem';
++
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:merchandising-masters.masters-kind-gmtitem.view', only: ['index', 'getdata']),
++            new Middleware('permission:merchandising-masters.masters-kind-gmtitem.create', only: ['store']),
++            new Middleware('permission:merchandising-masters.masters-kind-gmtitem.edit', only: ['edit', 'update']),
++            new Middleware('permission:merchandising-masters.masters-kind-gmtitem.status', only: ['statusUpdate']),
++            new Middleware('permission:merchandising-masters.masters-kind-gmtitem.delete', only: ['distroy']),
++            new Middleware('permission:merchandising-masters.masters-kind-gmtitem.template', only: ['template']),
++            new Middleware('permission:merchandising-masters.masters-kind-gmtitem.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.merchandising-masters.masters-kind-gmtitem');
+@@ -21,10 +39,10 @@ public function getdata(Request $request)
+     {
+         if ($request->ajax()) {
+ 
+-            $permUser = auth()->user();
+-            $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-gmtitem', 'edit');
+-            $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-gmtitem', 'status');
+-            $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-gmtitem', 'delete');
++            $permissions = $this->permissions();
++            $canEdit = $permissions['canEdit'];
++            $canStatus = $permissions['canStatus'];
++            $canDelete = $permissions['canDelete'];
+ 
+             return DataTables::of(GmtItem::query()->orderByDesc('id'))
+                 ->editColumn('is_active', function ($row) {
+@@ -208,4 +226,23 @@ public function import(Request $request)
+ 
+         return back()->with('ok', 'Imported.');
+     }
++
++    /**
++     * Resolve granular Spatie permissions for this controller.
++     *
++     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
++     */
++    private function permissions(): array
++    {
++        $user = auth()->user();
++
++        return [
++            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
++            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
++            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
++            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
++            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
++            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
++        ];
++    }
+ }
+diff --git a/app/Http/Controllers/MerchandisingMasters/LocalAgentController.php b/app/Http/Controllers/MerchandisingMasters/LocalAgentController.php
+index e5e8c17..57f0113 100644
+--- a/app/Http/Controllers/MerchandisingMasters/LocalAgentController.php
++++ b/app/Http/Controllers/MerchandisingMasters/LocalAgentController.php
+@@ -8,6 +8,8 @@
+ use Illuminate\Http\JsonResponse;
+ use Illuminate\Http\RedirectResponse;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Illuminate\Validation\Rule;
+@@ -16,8 +18,24 @@
+ use Symfony\Component\HttpFoundation\StreamedResponse;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class LocalAgentController extends Controller
++class LocalAgentController extends Controller implements HasMiddleware
+ {
++    private const MENU_URL = 'Merchandising-Masters/masters-kind-localagent';
++
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:merchandising-masters.masters-kind-localagent.view', only: ['index', 'getdata']),
++            new Middleware('permission:merchandising-masters.masters-kind-localagent.create', only: ['store']),
++            new Middleware('permission:merchandising-masters.masters-kind-localagent.edit', only: ['edit', 'update']),
++            new Middleware('permission:merchandising-masters.masters-kind-localagent.status', only: ['statusUpdate']),
++            new Middleware('permission:merchandising-masters.masters-kind-localagent.delete', only: ['destroy']),
++            new Middleware('permission:merchandising-masters.masters-kind-localagent.template', only: ['template']),
++            new Middleware('permission:merchandising-masters.masters-kind-localagent.import', only: ['import']),
++        ];
++    }
++
+     public function index(): View
+     {
+         return view('pages.merchandising-masters.masters-kind-localagent');
+@@ -29,10 +47,10 @@ public function getdata(Request $request): JsonResponse
+             abort(404);
+         }
+ 
+-        $permUser = auth()->user();
+-        $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-localagent', 'edit');
+-        $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-localagent', 'status');
+-        $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-localagent', 'delete');
++        $permissions = $this->permissions();
++        $canEdit = $permissions['canEdit'];
++        $canStatus = $permissions['canStatus'];
++        $canDelete = $permissions['canDelete'];
+ 
+         return DataTables::of(LocalAgent::query()->orderByDesc('id'))
+             ->editColumn('is_active', function (LocalAgent $row): string {
+@@ -196,4 +214,23 @@ public function import(Request $request): RedirectResponse
+ 
+         return back()->with('ok', 'Imported.');
+     }
++
++    /**
++     * Resolve granular Spatie permissions for this controller.
++     *
++     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
++     */
++    private function permissions(): array
++    {
++        $user = auth()->user();
++
++        return [
++            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
++            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
++            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
++            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
++            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
++            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
++        ];
++    }
+ }
+diff --git a/app/Http/Controllers/MerchandisingMasters/OrderProcessController.php b/app/Http/Controllers/MerchandisingMasters/OrderProcessController.php
+index b35a6ff..6733100 100644
+--- a/app/Http/Controllers/MerchandisingMasters/OrderProcessController.php
++++ b/app/Http/Controllers/MerchandisingMasters/OrderProcessController.php
+@@ -5,13 +5,31 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\OrderProcess;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Illuminate\Validation\ValidationException;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class OrderProcessController extends Controller
++class OrderProcessController extends Controller implements HasMiddleware
+ {
++    private const MENU_URL = 'Merchandising-Masters/masters-kind-orderprocess';
++
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:merchandising-masters.masters-kind-orderprocess.view', only: ['index', 'getdata']),
++            new Middleware('permission:merchandising-masters.masters-kind-orderprocess.create', only: ['store']),
++            new Middleware('permission:merchandising-masters.masters-kind-orderprocess.edit', only: ['edit', 'update']),
++            new Middleware('permission:merchandising-masters.masters-kind-orderprocess.status', only: ['statusUpdate']),
++            new Middleware('permission:merchandising-masters.masters-kind-orderprocess.delete', only: ['distroy']),
++            new Middleware('permission:merchandising-masters.masters-kind-orderprocess.template', only: ['template']),
++            new Middleware('permission:merchandising-masters.masters-kind-orderprocess.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.merchandising-masters.masters-kind-orderprocess');
+@@ -21,10 +39,10 @@ public function getdata(Request $request)
+     {
+         if ($request->ajax()) {
+ 
+-            $permUser = auth()->user();
+-            $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-orderprocess', 'edit');
+-            $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-orderprocess', 'status');
+-            $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-orderprocess', 'delete');
++            $permissions = $this->permissions();
++            $canEdit = $permissions['canEdit'];
++            $canStatus = $permissions['canStatus'];
++            $canDelete = $permissions['canDelete'];
+ 
+             return DataTables::of(OrderProcess::query()->orderByDesc('id'))
+                 ->editColumn('is_active', function ($row) {
+@@ -203,4 +221,23 @@ public function import(Request $request)
+ 
+         return back()->with('ok', 'Imported.');
+     }
++
++    /**
++     * Resolve granular Spatie permissions for this controller.
++     *
++     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
++     */
++    private function permissions(): array
++    {
++        $user = auth()->user();
++
++        return [
++            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
++            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
++            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
++            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
++            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
++            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
++        ];
++    }
+ }
+diff --git a/app/Http/Controllers/MerchandisingMasters/OrderTypeController.php b/app/Http/Controllers/MerchandisingMasters/OrderTypeController.php
+index 1da8c26..20555e2 100644
+--- a/app/Http/Controllers/MerchandisingMasters/OrderTypeController.php
++++ b/app/Http/Controllers/MerchandisingMasters/OrderTypeController.php
+@@ -8,6 +8,8 @@
+ use Illuminate\Http\JsonResponse;
+ use Illuminate\Http\RedirectResponse;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Illuminate\Validation\Rule;
+@@ -16,8 +18,24 @@
+ use Symfony\Component\HttpFoundation\StreamedResponse;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class OrderTypeController extends Controller
++class OrderTypeController extends Controller implements HasMiddleware
+ {
++    private const MENU_URL = 'Merchandising-Masters/masters-kind-ordertype';
++
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:merchandising-masters.masters-kind-ordertype.view', only: ['index', 'getdata']),
++            new Middleware('permission:merchandising-masters.masters-kind-ordertype.create', only: ['store']),
++            new Middleware('permission:merchandising-masters.masters-kind-ordertype.edit', only: ['edit', 'update']),
++            new Middleware('permission:merchandising-masters.masters-kind-ordertype.status', only: ['statusUpdate']),
++            new Middleware('permission:merchandising-masters.masters-kind-ordertype.delete', only: ['destroy']),
++            new Middleware('permission:merchandising-masters.masters-kind-ordertype.template', only: ['template']),
++            new Middleware('permission:merchandising-masters.masters-kind-ordertype.import', only: ['import']),
++        ];
++    }
++
+     public function index(): View
+     {
+         return view('pages.merchandising-masters.masters-kind-ordertype');
+@@ -29,10 +47,10 @@ public function getdata(Request $request): JsonResponse
+             abort(404);
+         }
+ 
+-        $permUser = auth()->user();
+-        $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-ordertype', 'edit');
+-        $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-ordertype', 'status');
+-        $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-ordertype', 'delete');
++        $permissions = $this->permissions();
++        $canEdit = $permissions['canEdit'];
++        $canStatus = $permissions['canStatus'];
++        $canDelete = $permissions['canDelete'];
+ 
+         return DataTables::of(OrderType::query()->orderByDesc('id'))
+             ->editColumn('is_active', function (OrderType $row): string {
+@@ -196,4 +214,23 @@ public function import(Request $request): RedirectResponse
+ 
+         return back()->with('ok', 'Imported.');
+     }
++
++    /**
++     * Resolve granular Spatie permissions for this controller.
++     *
++     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
++     */
++    private function permissions(): array
++    {
++        $user = auth()->user();
++
++        return [
++            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
++            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
++            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
++            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
++            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
++            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
++        ];
++    }
+ }
+diff --git a/app/Http/Controllers/MerchandisingMasters/PackTypeController.php b/app/Http/Controllers/MerchandisingMasters/PackTypeController.php
+index a18cd0c..1ed46bc 100644
+--- a/app/Http/Controllers/MerchandisingMasters/PackTypeController.php
++++ b/app/Http/Controllers/MerchandisingMasters/PackTypeController.php
+@@ -8,6 +8,8 @@
+ use Illuminate\Http\JsonResponse;
+ use Illuminate\Http\RedirectResponse;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Illuminate\Validation\Rule;
+@@ -16,8 +18,24 @@
+ use Symfony\Component\HttpFoundation\StreamedResponse;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class PackTypeController extends Controller
++class PackTypeController extends Controller implements HasMiddleware
+ {
++    private const MENU_URL = 'Merchandising-Masters/masters-kind-pack';
++
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:merchandising-masters.masters-kind-pack.view', only: ['index', 'getdata']),
++            new Middleware('permission:merchandising-masters.masters-kind-pack.create', only: ['store']),
++            new Middleware('permission:merchandising-masters.masters-kind-pack.edit', only: ['edit', 'update']),
++            new Middleware('permission:merchandising-masters.masters-kind-pack.status', only: ['statusUpdate']),
++            new Middleware('permission:merchandising-masters.masters-kind-pack.delete', only: ['destroy']),
++            new Middleware('permission:merchandising-masters.masters-kind-pack.template', only: ['template']),
++            new Middleware('permission:merchandising-masters.masters-kind-pack.import', only: ['import']),
++        ];
++    }
++
+     public function index(): View
+     {
+         return view('pages.merchandising-masters.masters-kind-pack');
+@@ -29,10 +47,10 @@ public function getdata(Request $request): JsonResponse
+             abort(404);
+         }
+ 
+-        $permUser = auth()->user();
+-        $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-pack', 'edit');
+-        $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-pack', 'status');
+-        $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-pack', 'delete');
++        $permissions = $this->permissions();
++        $canEdit = $permissions['canEdit'];
++        $canStatus = $permissions['canStatus'];
++        $canDelete = $permissions['canDelete'];
+ 
+         return DataTables::of(PackType::query()->orderByDesc('id'))
+             ->editColumn('is_active', function (PackType $row): string {
+@@ -196,4 +214,23 @@ public function import(Request $request): RedirectResponse
+ 
+         return back()->with('ok', 'Imported.');
+     }
++
++    /**
++     * Resolve granular Spatie permissions for this controller.
++     *
++     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
++     */
++    private function permissions(): array
++    {
++        $user = auth()->user();
++
++        return [
++            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
++            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
++            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
++            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
++            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
++            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
++        ];
++    }
+ }
+diff --git a/app/Http/Controllers/MerchandisingMasters/PayTermController.php b/app/Http/Controllers/MerchandisingMasters/PayTermController.php
+index b2b830d..d5aae7c 100644
+--- a/app/Http/Controllers/MerchandisingMasters/PayTermController.php
++++ b/app/Http/Controllers/MerchandisingMasters/PayTermController.php
+@@ -5,13 +5,31 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\PayTerm;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Illuminate\Validation\ValidationException;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class PayTermController extends Controller
++class PayTermController extends Controller implements HasMiddleware
+ {
++    private const MENU_URL = 'Merchandising-Masters/masters-kind-payterm';
++
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:merchandising-masters.masters-kind-payterm.view', only: ['index', 'getdata']),
++            new Middleware('permission:merchandising-masters.masters-kind-payterm.create', only: ['store']),
++            new Middleware('permission:merchandising-masters.masters-kind-payterm.edit', only: ['edit', 'update']),
++            new Middleware('permission:merchandising-masters.masters-kind-payterm.status', only: ['statusUpdate']),
++            new Middleware('permission:merchandising-masters.masters-kind-payterm.delete', only: ['distroy']),
++            new Middleware('permission:merchandising-masters.masters-kind-payterm.template', only: ['template']),
++            new Middleware('permission:merchandising-masters.masters-kind-payterm.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.merchandising-masters.masters-kind-payterm');
+@@ -21,10 +39,10 @@ public function getdata(Request $request)
+     {
+         if ($request->ajax()) {
+ 
+-            $permUser = auth()->user();
+-            $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-payterm', 'edit');
+-            $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-payterm', 'status');
+-            $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-payterm', 'delete');
++            $permissions = $this->permissions();
++            $canEdit = $permissions['canEdit'];
++            $canStatus = $permissions['canStatus'];
++            $canDelete = $permissions['canDelete'];
+ 
+             return DataTables::of(PayTerm::query()->orderByDesc('id'))
+                 ->editColumn('is_active', function ($row) {
+@@ -203,4 +221,23 @@ public function import(Request $request)
+ 
+         return back()->with('ok', 'Imported.');
+     }
++
++    /**
++     * Resolve granular Spatie permissions for this controller.
++     *
++     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
++     */
++    private function permissions(): array
++    {
++        $user = auth()->user();
++
++        return [
++            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
++            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
++            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
++            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
++            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
++            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
++        ];
++    }
+ }
+diff --git a/app/Http/Controllers/MerchandisingMasters/PbuyerController.php b/app/Http/Controllers/MerchandisingMasters/PbuyerController.php
+index bd81f57..74f5360 100644
+--- a/app/Http/Controllers/MerchandisingMasters/PbuyerController.php
++++ b/app/Http/Controllers/MerchandisingMasters/PbuyerController.php
+@@ -5,13 +5,31 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\Pbuyer;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Illuminate\Validation\ValidationException;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class PbuyerController extends Controller
++class PbuyerController extends Controller implements HasMiddleware
+ {
++    private const MENU_URL = 'Merchandising-Masters/masters-kind-pbuyer';
++
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:merchandising-masters.masters-kind-pbuyer.view', only: ['index', 'getdata']),
++            new Middleware('permission:merchandising-masters.masters-kind-pbuyer.create', only: ['store']),
++            new Middleware('permission:merchandising-masters.masters-kind-pbuyer.edit', only: ['edit', 'update']),
++            new Middleware('permission:merchandising-masters.masters-kind-pbuyer.status', only: ['statusUpdate']),
++            new Middleware('permission:merchandising-masters.masters-kind-pbuyer.delete', only: ['distroy']),
++            new Middleware('permission:merchandising-masters.masters-kind-pbuyer.template', only: ['template']),
++            new Middleware('permission:merchandising-masters.masters-kind-pbuyer.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+ 
+@@ -22,10 +40,10 @@ public function getdata(Request $request)
+     {
+         if ($request->ajax()) {
+ 
+-            $permUser = auth()->user();
+-            $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-pbuyer', 'edit');
+-            $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-pbuyer', 'status');
+-            $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-pbuyer', 'delete');
++            $permissions = $this->permissions();
++            $canEdit = $permissions['canEdit'];
++            $canStatus = $permissions['canStatus'];
++            $canDelete = $permissions['canDelete'];
+ 
+             return DataTables::of(Pbuyer::query()->orderByDesc('id'))
+                 ->editColumn('is_active', function ($row) {
+@@ -217,4 +235,23 @@ public function import(Request $request)
+ 
+         return back()->with('ok', 'Imported.');
+     }
++
++    /**
++     * Resolve granular Spatie permissions for this controller.
++     *
++     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
++     */
++    private function permissions(): array
++    {
++        $user = auth()->user();
++
++        return [
++            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
++            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
++            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
++            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
++            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
++            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
++        ];
++    }
+ }
+diff --git a/app/Http/Controllers/MerchandisingMasters/SeasonController.php b/app/Http/Controllers/MerchandisingMasters/SeasonController.php
+index f0aed2e..2db7580 100644
+--- a/app/Http/Controllers/MerchandisingMasters/SeasonController.php
++++ b/app/Http/Controllers/MerchandisingMasters/SeasonController.php
+@@ -5,13 +5,31 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\Season;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Illuminate\Validation\ValidationException;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class SeasonController extends Controller
++class SeasonController extends Controller implements HasMiddleware
+ {
++    private const MENU_URL = 'Merchandising-Masters/masters-kind-season';
++
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:merchandising-masters.masters-kind-season.view', only: ['index', 'getdata']),
++            new Middleware('permission:merchandising-masters.masters-kind-season.create', only: ['store']),
++            new Middleware('permission:merchandising-masters.masters-kind-season.edit', only: ['edit', 'update']),
++            new Middleware('permission:merchandising-masters.masters-kind-season.status', only: ['statusUpdate']),
++            new Middleware('permission:merchandising-masters.masters-kind-season.delete', only: ['distroy']),
++            new Middleware('permission:merchandising-masters.masters-kind-season.template', only: ['template']),
++            new Middleware('permission:merchandising-masters.masters-kind-season.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.merchandising-masters.masters-kind-season', $this->options());
+@@ -21,10 +39,10 @@ public function getdata(Request $request)
+     {
+         if ($request->ajax()) {
+             $pbuyers = DB::table('pbuyers')->pluck('name', 'id');
+-            $permUser = auth()->user();
+-            $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-season', 'edit');
+-            $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-season', 'status');
+-            $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-season', 'delete');
++            $permissions = $this->permissions();
++            $canEdit = $permissions['canEdit'];
++            $canStatus = $permissions['canStatus'];
++            $canDelete = $permissions['canDelete'];
+ 
+             return DataTables::of(Season::query()->orderByDesc('id'))
+                 ->editColumn('pbuyer_id', function ($row) use ($pbuyers) {
+@@ -222,4 +240,23 @@ private function options(): array
+             'pbuyers' => DB::table('pbuyers')->orderBy('name')->pluck('name', 'id'),
+         ];
+     }
++
++    /**
++     * Resolve granular Spatie permissions for this controller.
++     *
++     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
++     */
++    private function permissions(): array
++    {
++        $user = auth()->user();
++
++        return [
++            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
++            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
++            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
++            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
++            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
++            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
++        ];
++    }
+ }
+diff --git a/app/Http/Controllers/MerchandisingMasters/SeasonYearController.php b/app/Http/Controllers/MerchandisingMasters/SeasonYearController.php
+index 6ee1a9c..0b6200a 100644
+--- a/app/Http/Controllers/MerchandisingMasters/SeasonYearController.php
++++ b/app/Http/Controllers/MerchandisingMasters/SeasonYearController.php
+@@ -5,13 +5,31 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\SeasonYear;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Illuminate\Validation\ValidationException;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class SeasonYearController extends Controller
++class SeasonYearController extends Controller implements HasMiddleware
+ {
++    private const MENU_URL = 'Merchandising-Masters/masters-kind-seasonyear';
++
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:merchandising-masters.masters-kind-seasonyear.view', only: ['index', 'getdata']),
++            new Middleware('permission:merchandising-masters.masters-kind-seasonyear.create', only: ['store']),
++            new Middleware('permission:merchandising-masters.masters-kind-seasonyear.edit', only: ['edit', 'update']),
++            new Middleware('permission:merchandising-masters.masters-kind-seasonyear.status', only: ['statusUpdate']),
++            new Middleware('permission:merchandising-masters.masters-kind-seasonyear.delete', only: ['distroy']),
++            new Middleware('permission:merchandising-masters.masters-kind-seasonyear.template', only: ['template']),
++            new Middleware('permission:merchandising-masters.masters-kind-seasonyear.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.merchandising-masters.masters-kind-seasonyear');
+@@ -21,10 +39,10 @@ public function getdata(Request $request)
+     {
+         if ($request->ajax()) {
+ 
+-            $permUser = auth()->user();
+-            $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-seasonyear', 'edit');
+-            $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-seasonyear', 'status');
+-            $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-seasonyear', 'delete');
++            $permissions = $this->permissions();
++            $canEdit = $permissions['canEdit'];
++            $canStatus = $permissions['canStatus'];
++            $canDelete = $permissions['canDelete'];
+ 
+             return DataTables::of(SeasonYear::query()->orderByDesc('id'))
+                 ->editColumn('is_active', function ($row) {
+@@ -203,4 +221,23 @@ public function import(Request $request)
+ 
+         return back()->with('ok', 'Imported.');
+     }
++
++    /**
++     * Resolve granular Spatie permissions for this controller.
++     *
++     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
++     */
++    private function permissions(): array
++    {
++        $user = auth()->user();
++
++        return [
++            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
++            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
++            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
++            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
++            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
++            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
++        ];
++    }
+ }
+diff --git a/app/Http/Controllers/MerchandisingMasters/UomController.php b/app/Http/Controllers/MerchandisingMasters/UomController.php
+index b8131da..2cbf857 100644
+--- a/app/Http/Controllers/MerchandisingMasters/UomController.php
++++ b/app/Http/Controllers/MerchandisingMasters/UomController.php
+@@ -8,6 +8,8 @@
+ use Illuminate\Http\JsonResponse;
+ use Illuminate\Http\RedirectResponse;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Illuminate\Validation\Rule;
+@@ -16,8 +18,24 @@
+ use Symfony\Component\HttpFoundation\StreamedResponse;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class UomController extends Controller
++class UomController extends Controller implements HasMiddleware
+ {
++    private const MENU_URL = 'Merchandising-Masters/masters-kind-uom';
++
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:merchandising-masters.masters-kind-uom.view', only: ['index', 'getdata']),
++            new Middleware('permission:merchandising-masters.masters-kind-uom.create', only: ['store']),
++            new Middleware('permission:merchandising-masters.masters-kind-uom.edit', only: ['edit', 'update']),
++            new Middleware('permission:merchandising-masters.masters-kind-uom.status', only: ['statusUpdate']),
++            new Middleware('permission:merchandising-masters.masters-kind-uom.delete', only: ['destroy']),
++            new Middleware('permission:merchandising-masters.masters-kind-uom.template', only: ['template']),
++            new Middleware('permission:merchandising-masters.masters-kind-uom.import', only: ['import']),
++        ];
++    }
++
+     public function index(): View
+     {
+         return view('pages.merchandising-masters.masters-kind-uom');
+@@ -29,10 +47,10 @@ public function getdata(Request $request): JsonResponse
+             abort(404);
+         }
+ 
+-        $permUser = auth()->user();
+-        $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-uom', 'edit');
+-        $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-uom', 'status');
+-        $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-uom', 'delete');
++        $permissions = $this->permissions();
++        $canEdit = $permissions['canEdit'];
++        $canStatus = $permissions['canStatus'];
++        $canDelete = $permissions['canDelete'];
+ 
+         return DataTables::of(Uom::query()->orderByDesc('id'))
+             ->editColumn('is_active', function (Uom $row): string {
+@@ -196,4 +214,23 @@ public function import(Request $request): RedirectResponse
+ 
+         return back()->with('ok', 'Imported.');
+     }
++
++    /**
++     * Resolve granular Spatie permissions for this controller.
++     *
++     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
++     */
++    private function permissions(): array
++    {
++        $user = auth()->user();
++
++        return [
++            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
++            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
++            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
++            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
++            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
++            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
++        ];
++    }
+ }
+diff --git a/app/Http/Controllers/MerchandisingMasters/WashProcessController.php b/app/Http/Controllers/MerchandisingMasters/WashProcessController.php
+index fd320b0..5c265b5 100644
+--- a/app/Http/Controllers/MerchandisingMasters/WashProcessController.php
++++ b/app/Http/Controllers/MerchandisingMasters/WashProcessController.php
+@@ -5,13 +5,31 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\WashProcess;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Illuminate\Validation\ValidationException;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class WashProcessController extends Controller
++class WashProcessController extends Controller implements HasMiddleware
+ {
++    private const MENU_URL = 'Merchandising-Masters/masters-kind-washprocess';
++
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:merchandising-masters.masters-kind-washprocess.view', only: ['index', 'getdata']),
++            new Middleware('permission:merchandising-masters.masters-kind-washprocess.create', only: ['store']),
++            new Middleware('permission:merchandising-masters.masters-kind-washprocess.edit', only: ['edit', 'update']),
++            new Middleware('permission:merchandising-masters.masters-kind-washprocess.status', only: ['statusUpdate']),
++            new Middleware('permission:merchandising-masters.masters-kind-washprocess.delete', only: ['distroy']),
++            new Middleware('permission:merchandising-masters.masters-kind-washprocess.template', only: ['template']),
++            new Middleware('permission:merchandising-masters.masters-kind-washprocess.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.merchandising-masters.masters-kind-washprocess');
+@@ -21,10 +39,10 @@ public function getdata(Request $request)
+     {
+         if ($request->ajax()) {
+ 
+-            $permUser = auth()->user();
+-            $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-washprocess', 'edit');
+-            $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-washprocess', 'status');
+-            $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-washprocess', 'delete');
++            $permissions = $this->permissions();
++            $canEdit = $permissions['canEdit'];
++            $canStatus = $permissions['canStatus'];
++            $canDelete = $permissions['canDelete'];
+ 
+             return DataTables::of(WashProcess::query()->orderByDesc('id'))
+                 ->editColumn('is_active', function ($row) {
+@@ -203,4 +221,23 @@ public function import(Request $request)
+ 
+         return back()->with('ok', 'Imported.');
+     }
++
++    /**
++     * Resolve granular Spatie permissions for this controller.
++     *
++     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
++     */
++    private function permissions(): array
++    {
++        $user = auth()->user();
++
++        return [
++            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
++            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
++            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
++            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
++            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
++            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
++        ];
++    }
+ }
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-accholder.blade.php b/resources/views/pages/merchandising-masters/masters-kind-accholder.blade.php
+index b8305d7..bb47df7 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-accholder.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-accholder.blade.php
+@@ -6,23 +6,19 @@
+ @section('page')
+     @include('partials.masters-tabs')
+ 
+-    @php($permUser = auth()->user())
+-    @php($canCreate = $permUser->canMenu('Merchandising-Masters/masters-kind-accholder', 'create'))
+-    @php($canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-accholder', 'edit'))
+-
+-    @if ($canCreate)
++    @can('merchandising-masters.masters-kind-accholder.create')
+         <section class="md-card md-toolbar">
+-        <button type="button" id="addAccHolder">Add A/C Holder</button>
+-    </section>
+-    @endif
++            <button type="button" id="addAccHolder">Add A/C Holder</button>
++        </section>
++    @endcan
+ 
+-    @if ($canCreate || $canEdit)
++    @canany(['merchandising-masters.masters-kind-accholder.create', 'merchandising-masters.masters-kind-accholder.edit'])
+         <dialog id="accHolderModal" class="md-dialog">
+-        <div id="accHolderFormBox">
+-            @include('pages.merchandising-masters.accholder-form', ['edit' => null])
+-        </div>
+-    </dialog>
+-    @endif
++            <div id="accHolderFormBox">
++                @include('pages.merchandising-masters.accholder-form', ['edit' => null])
++            </div>
++        </dialog>
++    @endcanany
+ 
+     {{-- Download template ar Import CSV apatoto bondho
+     <section class="md-card">
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-buyerdept.blade.php b/resources/views/pages/merchandising-masters/masters-kind-buyerdept.blade.php
+index d4a2481..ce6bae6 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-buyerdept.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-buyerdept.blade.php
+@@ -6,23 +6,19 @@
+ @section('page')
+     @include('partials.masters-tabs')
+ 
+-    @php($permUser = auth()->user())
+-    @php($canCreate = $permUser->canMenu('Merchandising-Masters/masters-kind-buyerdept', 'create'))
+-    @php($canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-buyerdept', 'edit'))
+-
+-    @if ($canCreate)
++    @can('merchandising-masters.masters-kind-buyerdept.create')
+         <section class="md-card md-toolbar">
+-        <button type="button" id="addBuyerDept">Add Buyer Department</button>
+-    </section>
+-    @endif
++            <button type="button" id="addBuyerDept">Add Buyer Department</button>
++        </section>
++    @endcan
+ 
+-    @if ($canCreate || $canEdit)
++    @canany(['merchandising-masters.masters-kind-buyerdept.create', 'merchandising-masters.masters-kind-buyerdept.edit'])
+         <dialog id="buyerDeptModal" class="md-dialog">
+-        <div id="buyerDeptFormBox">
+-            @include('pages.merchandising-masters.buyerdept-form', ['edit' => null])
+-        </div>
+-    </dialog>
+-    @endif
++            <div id="buyerDeptFormBox">
++                @include('pages.merchandising-masters.buyerdept-form', ['edit' => null])
++            </div>
++        </dialog>
++    @endcanany
+ 
+     {{-- Download template ar Import CSV apatoto bondho
+     <section class="md-card">
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-company.blade.php b/resources/views/pages/merchandising-masters/masters-kind-company.blade.php
+index 1c2301c..dc2268f 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-company.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-company.blade.php
+@@ -6,23 +6,19 @@
+ @section('page')
+     @include('partials.masters-tabs')
+ 
+-    @php($permUser = auth()->user())
+-    @php($canCreate = $permUser->canMenu('Merchandising-Masters/masters-kind-company', 'create'))
+-    @php($canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-company', 'edit'))
+-
+-    @if ($canCreate)
++    @can('merchandising-masters.masters-kind-company.create')
+         <section class="md-card md-toolbar">
+-        <button type="button" id="addCompany">Add Company</button>
+-    </section>
+-    @endif
++            <button type="button" id="addCompany">Add Company</button>
++        </section>
++    @endcan
+ 
+-    @if ($canCreate || $canEdit)
++    @canany(['merchandising-masters.masters-kind-company.create', 'merchandising-masters.masters-kind-company.edit'])
+         <dialog id="companyModal" class="md-dialog">
+-        <div id="companyFormBox">
+-            @include('pages.merchandising-masters.company-form', ['edit' => null])
+-        </div>
+-    </dialog>
+-    @endif
++            <div id="companyFormBox">
++                @include('pages.merchandising-masters.company-form', ['edit' => null])
++            </div>
++        </dialog>
++    @endcanany
+ 
+     {{-- Download template ar Import CSV apatoto bondho
+     <section class="md-card">
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-currency.blade.php b/resources/views/pages/merchandising-masters/masters-kind-currency.blade.php
+index cb7367a..3f91d04 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-currency.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-currency.blade.php
+@@ -6,20 +6,13 @@
+ @section('page')
+     @include('partials.masters-tabs')
+ 
+-    @php($page = 'Merchandising-Masters/masters-kind-currency')
+-    @php($permUser = auth()->user())
+-    @php($canCreate = $permUser->canMenu($page, 'create'))
+-    @php($canEdit = $permUser->canMenu($page, 'edit'))
+-    @php($canTemplate = $permUser->canMenu($page, 'template'))
+-    @php($canImport = $permUser->canMenu($page, 'import'))
+-
+-    @if ($canCreate)
++    @can('merchandising-masters.masters-kind-currency.create')
+         <section class="md-card md-toolbar">
+             <button type="button" id="openCurrencyModal">Add Currency</button>
+         </section>
+-    @endif
++    @endcan
+ 
+-    @if ($canCreate || $canEdit)
++    @canany(['merchandising-masters.masters-kind-currency.create', 'merchandising-masters.masters-kind-currency.edit'])
+         <dialog class="md-dialog" id="currencyModal" aria-labelledby="currencyModalTitle">
+             <div class="md-dialog-head">
+                 <h5 id="currencyModalTitle">Add Currency</h5>
+@@ -62,23 +55,23 @@
+                 </div>
+             </form>
+         </dialog>
+-    @endif
++    @endcanany
+ 
+-    @if ($canTemplate || $canImport)
++    @canany(['merchandising-masters.masters-kind-currency.template', 'merchandising-masters.masters-kind-currency.import'])
+         <section class="md-card">
+-            @if ($canTemplate)
++            @can('merchandising-masters.masters-kind-currency.template')
+                 <a class="md-btn" href="{{ route('merchandising-masters.masters-kind-currency.template') }}">Download template</a>
+-            @endif
+-            @if ($canImport)
++            @endcan
++            @can('merchandising-masters.masters-kind-currency.import')
+                 <form method="post" action="{{ route('merchandising-masters.masters-kind-currency.import') }}"
+-                enctype="multipart/form-data" class="in">
+-                @csrf
+-                <input type="file" name="file" accept=".csv" required style="width:auto">
+-                <button>Import CSV</button>
+-            </form>
+-            @endif
++                    enctype="multipart/form-data" class="in">
++                    @csrf
++                    <input type="file" name="file" accept=".csv" required style="width:auto">
++                    <button>Import CSV</button>
++                </form>
++            @endcan
+         </section>
+-    @endif
++    @endcanany
+ 
+     <section class="md-card">
+         <table id="currencyTable" style="width:100%">
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-gmtitem.blade.php b/resources/views/pages/merchandising-masters/masters-kind-gmtitem.blade.php
+index 1b8b7da..6b88b35 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-gmtitem.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-gmtitem.blade.php
+@@ -6,23 +6,19 @@
+ @section('page')
+     @include('partials.masters-tabs')
+ 
+-    @php($permUser = auth()->user())
+-    @php($canCreate = $permUser->canMenu('Merchandising-Masters/masters-kind-gmtitem', 'create'))
+-    @php($canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-gmtitem', 'edit'))
+-
+-    @if ($canCreate)
++    @can('merchandising-masters.masters-kind-gmtitem.create')
+         <section class="md-card md-toolbar">
+-        <button type="button" id="addGmtItem">Add GMT Item</button>
+-    </section>
+-    @endif
++            <button type="button" id="addGmtItem">Add GMT Item</button>
++        </section>
++    @endcan
+ 
+-    @if ($canCreate || $canEdit)
++    @canany(['merchandising-masters.masters-kind-gmtitem.create', 'merchandising-masters.masters-kind-gmtitem.edit'])
+         <dialog id="gmtItemModal" class="md-dialog">
+-        <div id="gmtItemFormBox">
+-            @include('pages.merchandising-masters.gmtitem-form', ['edit' => null])
+-        </div>
+-    </dialog>
+-    @endif
++            <div id="gmtItemFormBox">
++                @include('pages.merchandising-masters.gmtitem-form', ['edit' => null])
++            </div>
++        </dialog>
++    @endcanany
+ 
+     {{-- Download template ar Import CSV apatoto bondho
+     <section class="md-card">
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-localagent.blade.php b/resources/views/pages/merchandising-masters/masters-kind-localagent.blade.php
+index 9c555ac..198602c 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-localagent.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-localagent.blade.php
+@@ -6,20 +6,13 @@
+ @section('page')
+     @include('partials.masters-tabs')
+ 
+-    @php($page = 'Merchandising-Masters/masters-kind-localagent')
+-    @php($permUser = auth()->user())
+-    @php($canCreate = $permUser->canMenu($page, 'create'))
+-    @php($canEdit = $permUser->canMenu($page, 'edit'))
+-    @php($canTemplate = $permUser->canMenu($page, 'template'))
+-    @php($canImport = $permUser->canMenu($page, 'import'))
+-
+-    @if ($canCreate)
++    @can('merchandising-masters.masters-kind-localagent.create')
+         <section class="md-card md-toolbar">
+             <button type="button" id="openLocalAgentModal">Add Local Agent</button>
+         </section>
+-    @endif
++    @endcan
+ 
+-    @if ($canCreate || $canEdit)
++    @canany(['merchandising-masters.masters-kind-localagent.create', 'merchandising-masters.masters-kind-localagent.edit'])
+         <dialog class="md-dialog" id="localAgentModal" aria-labelledby="localAgentModalTitle">
+             <div class="md-dialog-head">
+                 <h5 id="localAgentModalTitle">Add Local Agent</h5>
+@@ -54,23 +47,23 @@
+                 </div>
+             </form>
+         </dialog>
+-    @endif
++    @endcanany
+ 
+-    @if ($canTemplate || $canImport)
++    @canany(['merchandising-masters.masters-kind-localagent.template', 'merchandising-masters.masters-kind-localagent.import'])
+         <section class="md-card">
+-            @if ($canTemplate)
++            @can('merchandising-masters.masters-kind-localagent.template')
+                 <a class="md-btn" href="{{ route('merchandising-masters.masters-kind-localagent.template') }}">Download template</a>
+-            @endif
+-            @if ($canImport)
++            @endcan
++            @can('merchandising-masters.masters-kind-localagent.import')
+                 <form method="post" action="{{ route('merchandising-masters.masters-kind-localagent.import') }}"
+-                enctype="multipart/form-data" class="in">
+-                @csrf
+-                <input type="file" name="file" accept=".csv" required style="width:auto">
+-                <button>Import CSV</button>
+-            </form>
+-            @endif
++                    enctype="multipart/form-data" class="in">
++                    @csrf
++                    <input type="file" name="file" accept=".csv" required style="width:auto">
++                    <button>Import CSV</button>
++                </form>
++            @endcan
+         </section>
+-    @endif
++    @endcanany
+ 
+     <section class="md-card">
+         <table id="localAgentTable" style="width:100%">
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-orderprocess.blade.php b/resources/views/pages/merchandising-masters/masters-kind-orderprocess.blade.php
+index 2a52821..e4411fc 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-orderprocess.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-orderprocess.blade.php
+@@ -6,23 +6,19 @@
+ @section('page')
+     @include('partials.masters-tabs')
+ 
+-    @php($permUser = auth()->user())
+-    @php($canCreate = $permUser->canMenu('Merchandising-Masters/masters-kind-orderprocess', 'create'))
+-    @php($canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-orderprocess', 'edit'))
+-
+-    @if ($canCreate)
++    @can('merchandising-masters.masters-kind-orderprocess.create')
+         <section class="md-card md-toolbar">
+-        <button type="button" id="addOrderProcess">Add Order Process</button>
+-    </section>
+-    @endif
++            <button type="button" id="addOrderProcess">Add Order Process</button>
++        </section>
++    @endcan
+ 
+-    @if ($canCreate || $canEdit)
++    @canany(['merchandising-masters.masters-kind-orderprocess.create', 'merchandising-masters.masters-kind-orderprocess.edit'])
+         <dialog id="orderProcessModal" class="md-dialog">
+-        <div id="orderProcessFormBox">
+-            @include('pages.merchandising-masters.orderprocess-form', ['edit' => null])
+-        </div>
+-    </dialog>
+-    @endif
++            <div id="orderProcessFormBox">
++                @include('pages.merchandising-masters.orderprocess-form', ['edit' => null])
++            </div>
++        </dialog>
++    @endcanany
+ 
+     {{-- Download template ar Import CSV apatoto bondho
+     <section class="md-card">
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-ordertype.blade.php b/resources/views/pages/merchandising-masters/masters-kind-ordertype.blade.php
+index e2f11e8..c21e1ee 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-ordertype.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-ordertype.blade.php
+@@ -6,20 +6,13 @@
+ @section('page')
+     @include('partials.masters-tabs')
+ 
+-    @php($page = 'Merchandising-Masters/masters-kind-ordertype')
+-    @php($permUser = auth()->user())
+-    @php($canCreate = $permUser->canMenu($page, 'create'))
+-    @php($canEdit = $permUser->canMenu($page, 'edit'))
+-    @php($canTemplate = $permUser->canMenu($page, 'template'))
+-    @php($canImport = $permUser->canMenu($page, 'import'))
+-
+-    @if ($canCreate)
++    @can('merchandising-masters.masters-kind-ordertype.create')
+         <section class="md-card md-toolbar">
+             <button type="button" id="openOrderTypeModal">Add Order Type</button>
+         </section>
+-    @endif
++    @endcan
+ 
+-    @if ($canCreate || $canEdit)
++    @canany(['merchandising-masters.masters-kind-ordertype.create', 'merchandising-masters.masters-kind-ordertype.edit'])
+         <dialog class="md-dialog" id="orderTypeModal" aria-labelledby="orderTypeModalTitle">
+             <div class="md-dialog-head">
+                 <h5 id="orderTypeModalTitle">Add Order Type</h5>
+@@ -54,23 +47,23 @@
+                 </div>
+             </form>
+         </dialog>
+-    @endif
++    @endcanany
+ 
+-    @if ($canTemplate || $canImport)
++    @canany(['merchandising-masters.masters-kind-ordertype.template', 'merchandising-masters.masters-kind-ordertype.import'])
+         <section class="md-card">
+-            @if ($canTemplate)
++            @can('merchandising-masters.masters-kind-ordertype.template')
+                 <a class="md-btn" href="{{ route('merchandising-masters.masters-kind-ordertype.template') }}">Download template</a>
+-            @endif
+-            @if ($canImport)
++            @endcan
++            @can('merchandising-masters.masters-kind-ordertype.import')
+                 <form method="post" action="{{ route('merchandising-masters.masters-kind-ordertype.import') }}"
+-                enctype="multipart/form-data" class="in">
+-                @csrf
+-                <input type="file" name="file" accept=".csv" required style="width:auto">
+-                <button>Import CSV</button>
+-            </form>
+-            @endif
++                    enctype="multipart/form-data" class="in">
++                    @csrf
++                    <input type="file" name="file" accept=".csv" required style="width:auto">
++                    <button>Import CSV</button>
++                </form>
++            @endcan
+         </section>
+-    @endif
++    @endcanany
+ 
+     <section class="md-card">
+         <table id="orderTypeTable" style="width:100%">
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-pack.blade.php b/resources/views/pages/merchandising-masters/masters-kind-pack.blade.php
+index 5b057e9..59060a8 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-pack.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-pack.blade.php
+@@ -6,20 +6,13 @@
+ @section('page')
+     @include('partials.masters-tabs')
+ 
+-    @php($page = 'Merchandising-Masters/masters-kind-pack')
+-    @php($permUser = auth()->user())
+-    @php($canCreate = $permUser->canMenu($page, 'create'))
+-    @php($canEdit = $permUser->canMenu($page, 'edit'))
+-    @php($canTemplate = $permUser->canMenu($page, 'template'))
+-    @php($canImport = $permUser->canMenu($page, 'import'))
+-
+-    @if ($canCreate)
++    @can('merchandising-masters.masters-kind-pack.create')
+         <section class="md-card md-toolbar">
+             <button type="button" id="openPackModal">Add Pack Type</button>
+         </section>
+-    @endif
++    @endcan
+ 
+-    @if ($canCreate || $canEdit)
++    @canany(['merchandising-masters.masters-kind-pack.create', 'merchandising-masters.masters-kind-pack.edit'])
+         <dialog class="md-dialog" id="packModal" aria-labelledby="packModalTitle">
+             <div class="md-dialog-head">
+                 <h5 id="packModalTitle">Add Pack Type</h5>
+@@ -54,23 +47,23 @@
+                 </div>
+             </form>
+         </dialog>
+-    @endif
++    @endcanany
+ 
+-    @if ($canTemplate || $canImport)
++    @canany(['merchandising-masters.masters-kind-pack.template', 'merchandising-masters.masters-kind-pack.import'])
+         <section class="md-card">
+-            @if ($canTemplate)
++            @can('merchandising-masters.masters-kind-pack.template')
+                 <a class="md-btn" href="{{ route('merchandising-masters.masters-kind-pack.template') }}">Download template</a>
+-            @endif
+-            @if ($canImport)
++            @endcan
++            @can('merchandising-masters.masters-kind-pack.import')
+                 <form method="post" action="{{ route('merchandising-masters.masters-kind-pack.import') }}"
+-                enctype="multipart/form-data" class="in">
+-                @csrf
+-                <input type="file" name="file" accept=".csv" required style="width:auto">
+-                <button>Import CSV</button>
+-            </form>
+-            @endif
++                    enctype="multipart/form-data" class="in">
++                    @csrf
++                    <input type="file" name="file" accept=".csv" required style="width:auto">
++                    <button>Import CSV</button>
++                </form>
++            @endcan
+         </section>
+-    @endif
++    @endcanany
+ 
+     <section class="md-card">
+         <table id="packTable" style="width:100%">
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-payterm.blade.php b/resources/views/pages/merchandising-masters/masters-kind-payterm.blade.php
+index 7dcf8b9..da28169 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-payterm.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-payterm.blade.php
+@@ -6,23 +6,19 @@
+ @section('page')
+     @include('partials.masters-tabs')
+ 
+-    @php($permUser = auth()->user())
+-    @php($canCreate = $permUser->canMenu('Merchandising-Masters/masters-kind-payterm', 'create'))
+-    @php($canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-payterm', 'edit'))
+-
+-    @if ($canCreate)
++    @can('merchandising-masters.masters-kind-payterm.create')
+         <section class="md-card md-toolbar">
+-        <button type="button" id="addPayTerm">Add Pay Term</button>
+-    </section>
+-    @endif
++            <button type="button" id="addPayTerm">Add Pay Term</button>
++        </section>
++    @endcan
+ 
+-    @if ($canCreate || $canEdit)
++    @canany(['merchandising-masters.masters-kind-payterm.create', 'merchandising-masters.masters-kind-payterm.edit'])
+         <dialog id="payTermModal" class="md-dialog">
+-        <div id="payTermFormBox">
+-            @include('pages.merchandising-masters.payterm-form', ['edit' => null])
+-        </div>
+-    </dialog>
+-    @endif
++            <div id="payTermFormBox">
++                @include('pages.merchandising-masters.payterm-form', ['edit' => null])
++            </div>
++        </dialog>
++    @endcanany
+ 
+     {{-- Download template ar Import CSV apatoto bondho
+     <section class="md-card">
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-pbuyer.blade.php b/resources/views/pages/merchandising-masters/masters-kind-pbuyer.blade.php
+index 39e5d1f..bb0ff48 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-pbuyer.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-pbuyer.blade.php
+@@ -6,23 +6,19 @@
+ @section('page')
+     @include('partials.masters-tabs')
+ 
+-    @php($permUser = auth()->user())
+-    @php($canCreate = $permUser->canMenu('Merchandising-Masters/masters-kind-pbuyer', 'create'))
+-    @php($canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-pbuyer', 'edit'))
+-
+-    @if ($canCreate)
++    @can('merchandising-masters.masters-kind-pbuyer.create')
+         <section class="md-card md-toolbar">
+-        <button type="button" id="addPbuyer">Add Buyer</button>
+-    </section>
+-    @endif
++            <button type="button" id="addPbuyer">Add Buyer</button>
++        </section>
++    @endcan
+ 
+-    @if ($canCreate || $canEdit)
++    @canany(['merchandising-masters.masters-kind-pbuyer.create', 'merchandising-masters.masters-kind-pbuyer.edit'])
+         <dialog id="pbuyerModal" class="md-dialog">
+-        <div id="pbuyerFormBox">
+-            @include('pages.merchandising-masters.pbuyer-form', ['edit' => null])
+-        </div>
+-    </dialog>
+-    @endif
++            <div id="pbuyerFormBox">
++                @include('pages.merchandising-masters.pbuyer-form', ['edit' => null])
++            </div>
++        </dialog>
++    @endcanany
+ 
+     {{-- Download template ar Import CSV apatoto bondho
+     <section class="md-card">
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-season.blade.php b/resources/views/pages/merchandising-masters/masters-kind-season.blade.php
+index 18ca5e7..e246ed4 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-season.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-season.blade.php
+@@ -6,23 +6,19 @@
+ @section('page')
+     @include('partials.masters-tabs')
+ 
+-    @php($permUser = auth()->user())
+-    @php($canCreate = $permUser->canMenu('Merchandising-Masters/masters-kind-season', 'create'))
+-    @php($canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-season', 'edit'))
+-
+-    @if ($canCreate)
++    @can('merchandising-masters.masters-kind-season.create')
+         <section class="md-card md-toolbar">
+-        <button type="button" id="addSeason">Add Season</button>
+-    </section>
+-    @endif
++            <button type="button" id="addSeason">Add Season</button>
++        </section>
++    @endcan
+ 
+-    @if ($canCreate || $canEdit)
++    @canany(['merchandising-masters.masters-kind-season.create', 'merchandising-masters.masters-kind-season.edit'])
+         <dialog id="seasonModal" class="md-dialog">
+-        <div id="seasonFormBox">
+-            @include('pages.merchandising-masters.season-form', ['edit' => null])
+-        </div>
+-    </dialog>
+-    @endif
++            <div id="seasonFormBox">
++                @include('pages.merchandising-masters.season-form', ['edit' => null])
++            </div>
++        </dialog>
++    @endcanany
+ 
+     {{-- Download template ar Import CSV apatoto bondho
+     <section class="md-card">
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-seasonyear.blade.php b/resources/views/pages/merchandising-masters/masters-kind-seasonyear.blade.php
+index 6031c28..bbcc84b 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-seasonyear.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-seasonyear.blade.php
+@@ -6,23 +6,19 @@
+ @section('page')
+     @include('partials.masters-tabs')
+ 
+-    @php($permUser = auth()->user())
+-    @php($canCreate = $permUser->canMenu('Merchandising-Masters/masters-kind-seasonyear', 'create'))
+-    @php($canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-seasonyear', 'edit'))
+-
+-    @if ($canCreate)
++    @can('merchandising-masters.masters-kind-seasonyear.create')
+         <section class="md-card md-toolbar">
+-        <button type="button" id="addSeasonYear">Add Season Year</button>
+-    </section>
+-    @endif
++            <button type="button" id="addSeasonYear">Add Season Year</button>
++        </section>
++    @endcan
+ 
+-    @if ($canCreate || $canEdit)
++    @canany(['merchandising-masters.masters-kind-seasonyear.create', 'merchandising-masters.masters-kind-seasonyear.edit'])
+         <dialog id="seasonYearModal" class="md-dialog">
+-        <div id="seasonYearFormBox">
+-            @include('pages.merchandising-masters.seasonyear-form', ['edit' => null])
+-        </div>
+-    </dialog>
+-    @endif
++            <div id="seasonYearFormBox">
++                @include('pages.merchandising-masters.seasonyear-form', ['edit' => null])
++            </div>
++        </dialog>
++    @endcanany
+ 
+     {{-- Download template ar Import CSV apatoto bondho
+     <section class="md-card">
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-uom.blade.php b/resources/views/pages/merchandising-masters/masters-kind-uom.blade.php
+index 689e35b..9692c5c 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-uom.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-uom.blade.php
+@@ -6,20 +6,13 @@
+ @section('page')
+     @include('partials.masters-tabs')
+ 
+-    @php($page = 'Merchandising-Masters/masters-kind-uom')
+-    @php($permUser = auth()->user())
+-    @php($canCreate = $permUser->canMenu($page, 'create'))
+-    @php($canEdit = $permUser->canMenu($page, 'edit'))
+-    @php($canTemplate = $permUser->canMenu($page, 'template'))
+-    @php($canImport = $permUser->canMenu($page, 'import'))
+-
+-    @if ($canCreate)
++    @can('merchandising-masters.masters-kind-uom.create')
+         <section class="md-card md-toolbar">
+             <button type="button" id="openUomModal">Add UOM</button>
+         </section>
+-    @endif
++    @endcan
+ 
+-    @if ($canCreate || $canEdit)
++    @canany(['merchandising-masters.masters-kind-uom.create', 'merchandising-masters.masters-kind-uom.edit'])
+         <dialog class="md-dialog" id="uomModal" aria-labelledby="uomModalTitle">
+             <div class="md-dialog-head">
+                 <h5 id="uomModalTitle">Add UOM</h5>
+@@ -54,23 +47,23 @@
+                 </div>
+             </form>
+         </dialog>
+-    @endif
++    @endcanany
+ 
+-    @if ($canTemplate || $canImport)
++    @canany(['merchandising-masters.masters-kind-uom.template', 'merchandising-masters.masters-kind-uom.import'])
+         <section class="md-card">
+-            @if ($canTemplate)
++            @can('merchandising-masters.masters-kind-uom.template')
+                 <a class="md-btn" href="{{ route('merchandising-masters.masters-kind-uom.template') }}">Download template</a>
+-            @endif
+-            @if ($canImport)
++            @endcan
++            @can('merchandising-masters.masters-kind-uom.import')
+                 <form method="post" action="{{ route('merchandising-masters.masters-kind-uom.import') }}"
+-                enctype="multipart/form-data" class="in">
+-                @csrf
+-                <input type="file" name="file" accept=".csv" required style="width:auto">
+-                <button>Import CSV</button>
+-            </form>
+-            @endif
++                    enctype="multipart/form-data" class="in">
++                    @csrf
++                    <input type="file" name="file" accept=".csv" required style="width:auto">
++                    <button>Import CSV</button>
++                </form>
++            @endcan
+         </section>
+-    @endif
++    @endcanany
+ 
+     <section class="md-card">
+         <table id="uomTable" style="width:100%">
+diff --git a/resources/views/pages/merchandising-masters/masters-kind-washprocess.blade.php b/resources/views/pages/merchandising-masters/masters-kind-washprocess.blade.php
+index e0b8f89..dab7835 100644
+--- a/resources/views/pages/merchandising-masters/masters-kind-washprocess.blade.php
++++ b/resources/views/pages/merchandising-masters/masters-kind-washprocess.blade.php
+@@ -6,23 +6,19 @@
+ @section('page')
+     @include('partials.masters-tabs')
+ 
+-    @php($permUser = auth()->user())
+-    @php($canCreate = $permUser->canMenu('Merchandising-Masters/masters-kind-washprocess', 'create'))
+-    @php($canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-washprocess', 'edit'))
+-
+-    @if ($canCreate)
++    @can('merchandising-masters.masters-kind-washprocess.create')
+         <section class="md-card md-toolbar">
+-        <button type="button" id="addWashProcess">Add Wash Process</button>
+-    </section>
+-    @endif
++            <button type="button" id="addWashProcess">Add Wash Process</button>
++        </section>
++    @endcan
+ 
+-    @if ($canCreate || $canEdit)
++    @canany(['merchandising-masters.masters-kind-washprocess.create', 'merchandising-masters.masters-kind-washprocess.edit'])
+         <dialog id="washProcessModal" class="md-dialog">
+-        <div id="washProcessFormBox">
+-            @include('pages.merchandising-masters.washprocess-form', ['edit' => null])
+-        </div>
+-    </dialog>
+-    @endif
++            <div id="washProcessFormBox">
++                @include('pages.merchandising-masters.washprocess-form', ['edit' => null])
++            </div>
++        </dialog>
++    @endcanany
+ 
+     {{-- Download template ar Import CSV apatoto bondho
+     <section class="md-card">

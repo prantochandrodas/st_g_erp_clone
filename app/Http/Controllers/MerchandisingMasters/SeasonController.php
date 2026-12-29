@@ -5,13 +5,31 @@ namespace App\Http\Controllers\MerchandisingMasters;
 use App\Http\Controllers\Controller;
 use App\Models\Season;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
-class SeasonController extends Controller
+class SeasonController extends Controller implements HasMiddleware
 {
+    private const MENU_URL = 'Merchandising-Masters/masters-kind-season';
+
+    public static function middleware(): array
+    {
+        return [
+            'auth',
+            new Middleware('permission:merchandising-masters.masters-kind-season.view', only: ['index', 'getdata']),
+            new Middleware('permission:merchandising-masters.masters-kind-season.create', only: ['store']),
+            new Middleware('permission:merchandising-masters.masters-kind-season.edit', only: ['edit', 'update']),
+            new Middleware('permission:merchandising-masters.masters-kind-season.status', only: ['statusUpdate']),
+            new Middleware('permission:merchandising-masters.masters-kind-season.delete', only: ['distroy']),
+            new Middleware('permission:merchandising-masters.masters-kind-season.template', only: ['template']),
+            new Middleware('permission:merchandising-masters.masters-kind-season.import', only: ['import']),
+        ];
+    }
+
     public function index()
     {
         return view('pages.merchandising-masters.masters-kind-season', $this->options());
@@ -21,10 +39,10 @@ class SeasonController extends Controller
     {
         if ($request->ajax()) {
             $pbuyers = DB::table('pbuyers')->pluck('name', 'id');
-            $permUser = auth()->user();
-            $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-season', 'edit');
-            $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-season', 'status');
-            $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-season', 'delete');
+            $permissions = $this->permissions();
+            $canEdit = $permissions['canEdit'];
+            $canStatus = $permissions['canStatus'];
+            $canDelete = $permissions['canDelete'];
 
             return DataTables::of(Season::query()->orderByDesc('id'))
                 ->editColumn('pbuyer_id', function ($row) use ($pbuyers) {
@@ -220,6 +238,25 @@ class SeasonController extends Controller
     {
         return [
             'pbuyers' => DB::table('pbuyers')->orderBy('name')->pluck('name', 'id'),
+        ];
+    }
+
+    /**
+     * Resolve granular Spatie permissions for this controller.
+     *
+     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
+     */
+    private function permissions(): array
+    {
+        $user = auth()->user();
+
+        return [
+            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
+            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
+            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
+            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
+            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
+            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
         ];
     }
 }

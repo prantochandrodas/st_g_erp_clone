@@ -6,23 +6,19 @@
 @section('page')
     @include('partials.masters-tabs')
 
-    @php($permUser = auth()->user())
-    @php($canCreate = $permUser->canMenu('Merchandising-Masters/masters-kind-washprocess', 'create'))
-    @php($canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-washprocess', 'edit'))
-
-    @if ($canCreate)
+    @can('merchandising-masters.masters-kind-washprocess.create')
         <section class="md-card md-toolbar">
-        <button type="button" id="addWashProcess">Add Wash Process</button>
-    </section>
-    @endif
+            <button type="button" id="addWashProcess">Add Wash Process</button>
+        </section>
+    @endcan
 
-    @if ($canCreate || $canEdit)
+    @canany(['merchandising-masters.masters-kind-washprocess.create', 'merchandising-masters.masters-kind-washprocess.edit'])
         <dialog id="washProcessModal" class="md-dialog">
-        <div id="washProcessFormBox">
-            @include('pages.merchandising-masters.washprocess-form', ['edit' => null])
-        </div>
-    </dialog>
-    @endif
+            <div id="washProcessFormBox">
+                @include('pages.merchandising-masters.washprocess-form', ['edit' => null])
+            </div>
+        </dialog>
+    @endcanany
 
     {{-- Download template ar Import CSV apatoto bondho
     <section class="md-card">

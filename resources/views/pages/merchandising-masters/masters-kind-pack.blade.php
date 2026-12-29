@@ -6,20 +6,13 @@
 @section('page')
     @include('partials.masters-tabs')
 
-    @php($page = 'Merchandising-Masters/masters-kind-pack')
-    @php($permUser = auth()->user())
-    @php($canCreate = $permUser->canMenu($page, 'create'))
-    @php($canEdit = $permUser->canMenu($page, 'edit'))
-    @php($canTemplate = $permUser->canMenu($page, 'template'))
-    @php($canImport = $permUser->canMenu($page, 'import'))
-
-    @if ($canCreate)
+    @can('merchandising-masters.masters-kind-pack.create')
         <section class="md-card md-toolbar">
             <button type="button" id="openPackModal">Add Pack Type</button>
         </section>
-    @endif
+    @endcan
 
-    @if ($canCreate || $canEdit)
+    @canany(['merchandising-masters.masters-kind-pack.create', 'merchandising-masters.masters-kind-pack.edit'])
         <dialog class="md-dialog" id="packModal" aria-labelledby="packModalTitle">
             <div class="md-dialog-head">
                 <h5 id="packModalTitle">Add Pack Type</h5>
@@ -54,23 +47,23 @@
                 </div>
             </form>
         </dialog>
-    @endif
+    @endcanany
 
-    @if ($canTemplate || $canImport)
+    @canany(['merchandising-masters.masters-kind-pack.template', 'merchandising-masters.masters-kind-pack.import'])
         <section class="md-card">
-            @if ($canTemplate)
+            @can('merchandising-masters.masters-kind-pack.template')
                 <a class="md-btn" href="{{ route('merchandising-masters.masters-kind-pack.template') }}">Download template</a>
-            @endif
-            @if ($canImport)
+            @endcan
+            @can('merchandising-masters.masters-kind-pack.import')
                 <form method="post" action="{{ route('merchandising-masters.masters-kind-pack.import') }}"
-                enctype="multipart/form-data" class="in">
-                @csrf
-                <input type="file" name="file" accept=".csv" required style="width:auto">
-                <button>Import CSV</button>
-            </form>
-            @endif
+                    enctype="multipart/form-data" class="in">
+                    @csrf
+                    <input type="file" name="file" accept=".csv" required style="width:auto">
+                    <button>Import CSV</button>
+                </form>
+            @endcan
         </section>
-    @endif
+    @endcanany
 
     <section class="md-card">
         <table id="packTable" style="width:100%">

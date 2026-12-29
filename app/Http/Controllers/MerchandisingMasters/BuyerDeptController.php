@@ -5,13 +5,31 @@ namespace App\Http\Controllers\MerchandisingMasters;
 use App\Http\Controllers\Controller;
 use App\Models\BuyerDept;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
-class BuyerDeptController extends Controller
+class BuyerDeptController extends Controller implements HasMiddleware
 {
+    private const MENU_URL = 'Merchandising-Masters/masters-kind-buyerdept';
+
+    public static function middleware(): array
+    {
+        return [
+            'auth',
+            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.view', only: ['index', 'getdata']),
+            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.create', only: ['store']),
+            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.edit', only: ['edit', 'update']),
+            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.status', only: ['statusUpdate']),
+            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.delete', only: ['distroy']),
+            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.template', only: ['template']),
+            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.import', only: ['import']),
+        ];
+    }
+
     public function index()
     {
         return view('pages.merchandising-masters.masters-kind-buyerdept', $this->options());
@@ -22,10 +40,10 @@ class BuyerDeptController extends Controller
         if ($request->ajax()) {
             $pbuyers = DB::table('pbuyers')->pluck('name', 'id');
             $accHolders = DB::table('acc_holders')->pluck('name', 'id');
-            $permUser = auth()->user();
-            $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-buyerdept', 'edit');
-            $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-buyerdept', 'status');
-            $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-buyerdept', 'delete');
+            $permissions = $this->permissions();
+            $canEdit = $permissions['canEdit'];
+            $canStatus = $permissions['canStatus'];
+            $canDelete = $permissions['canDelete'];
 
             return DataTables::of(BuyerDept::query()->orderByDesc('id'))
                 ->editColumn('pbuyer_id', function ($row) use ($pbuyers) {
@@ -239,6 +257,25 @@ class BuyerDeptController extends Controller
         return [
             'pbuyers' => DB::table('pbuyers')->orderBy('name')->pluck('name', 'id'),
             'accHolders' => DB::table('acc_holders')->orderBy('name')->pluck('name', 'id'),
+        ];
+    }
+
+    /**
+     * Resolve granular Spatie permissions for this controller.
+     *
+     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
+     */
+    private function permissions(): array
+    {
+        $user = auth()->user();
+
+        return [
+            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
+            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
+            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
+            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
+            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
+            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
         ];
     }
 }

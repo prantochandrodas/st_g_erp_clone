@@ -6,23 +6,19 @@
 @section('page')
     @include('partials.masters-tabs')
 
-    @php($permUser = auth()->user())
-    @php($canCreate = $permUser->canMenu('Merchandising-Masters/masters-kind-season', 'create'))
-    @php($canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-season', 'edit'))
-
-    @if ($canCreate)
+    @can('merchandising-masters.masters-kind-season.create')
         <section class="md-card md-toolbar">
-        <button type="button" id="addSeason">Add Season</button>
-    </section>
-    @endif
+            <button type="button" id="addSeason">Add Season</button>
+        </section>
+    @endcan
 
-    @if ($canCreate || $canEdit)
+    @canany(['merchandising-masters.masters-kind-season.create', 'merchandising-masters.masters-kind-season.edit'])
         <dialog id="seasonModal" class="md-dialog">
-        <div id="seasonFormBox">
-            @include('pages.merchandising-masters.season-form', ['edit' => null])
-        </div>
-    </dialog>
-    @endif
+            <div id="seasonFormBox">
+                @include('pages.merchandising-masters.season-form', ['edit' => null])
+            </div>
+        </dialog>
+    @endcanany
 
     {{-- Download template ar Import CSV apatoto bondho
     <section class="md-card">
