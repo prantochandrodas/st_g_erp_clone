@@ -8,6 +8,8 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -16,14 +18,28 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Yajra\DataTables\Facades\DataTables;
 
-class FactoryController extends Controller
+class FactoryController extends Controller implements HasMiddleware
 {
+    private const MENU_URL = 'Master-Data-Setup/masters-kind-factory';
+
+    public static function middleware(): array
+    {
+        return [
+            'auth',
+            new Middleware('permission:master-data-setup.masters-kind-factory.view', only: ['index', 'factoryMain', 'getdata']),
+            new Middleware('permission:master-data-setup.masters-kind-factory.create', only: ['store']),
+            new Middleware('permission:master-data-setup.masters-kind-factory.edit', only: ['edit', 'update']),
+            new Middleware('permission:master-data-setup.masters-kind-factory.status', only: ['statusUpdate']),
+            new Middleware('permission:master-data-setup.masters-kind-factory.delete', only: ['destroy']),
+            new Middleware('permission:master-data-setup.masters-kind-factory.template', only: ['template']),
+            new Middleware('permission:master-data-setup.masters-kind-factory.import', only: ['import']),
+        ];
+    }
 
     public function index(): View
     {
         return view('pages.master-data-setup.masters-kind-factory');
     }
-
 
     public function factoryMain(): View
     {
@@ -36,29 +52,36 @@ class FactoryController extends Controller
             abort(404);
         }
 
-        $canEdit = auth()->user()->canScreen(screen_for('Master-Data-Setup/masters-kind-factory'), 'edit');
+        $permissions = $this->permissions();
+        $canEdit = $permissions['canEdit'];
+        $canStatus = $permissions['canStatus'];
+        $canDelete = $permissions['canDelete'];
 
         return DataTables::of(Factory::query()->orderByDesc('id'))
             ->editColumn('is_active', function (Factory $row): string {
                 return $row->is_active ? 'Yes' : 'No';
             })
-            ->addColumn('action', function (Factory $row) use ($canEdit): string {
-                if (! $canEdit) {
-                    return '';
+            ->addColumn('action', function (Factory $row): string {
+                $user = auth()->user();
+                $buttons = '';
+
+                if ($user->can('master-data-setup.masters-kind-factory.edit')) {
+                    $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
                 }
 
+                if ($user->can('master-data-setup.masters-kind-factory.status')) {
+                    $buttons .= '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
+                        . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
+                }
 
-                $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+                if ($user->can('master-data-setup.masters-kind-factory.delete')) {
+                    $buttons .= '<form action="' . route('master-data-setup.masters-kind-factory.destroy', $row->id) . '" method="POST" class="in delete-form">'
+                        . csrf_field() . method_field('DELETE')
+                        . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
+                        . '</form>';
+                }
 
-                $statusBtn = '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
-                    . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
-
-                $deleteBtn = '<form action="' . route('master-data-setup.masters-kind-factory.destroy', $row->id) . '" method="POST" class="in delete-form">'
-                    . csrf_field() . method_field('DELETE')
-                    . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
-                    . '</form>';
-
-                return $editBtn . $statusBtn . $deleteBtn;
+                return $buttons;
             })
             ->rawColumns(['action'])
             ->make(true);
@@ -105,9 +128,9 @@ class FactoryController extends Controller
         }
     }
 
-    public function edit(Factory $factory): JsonResponse
+    public function edit(Factory $factory): View
     {
-        return response()->json(['data' => $factory]);
+        return view('pages.master-data-setup.factory-form', ['edit' => $factory]);
     }
 
     public function update(Request $request, Factory $factory): JsonResponse
@@ -127,7 +150,6 @@ class FactoryController extends Controller
             'lunch_break' => 'Lunch break',
             'is_active' => 'Active',
         ]);
-
 
         try {
             DB::beginTransaction();
@@ -230,5 +252,24 @@ class FactoryController extends Controller
         fclose($handle);
 
         return back()->with('ok', 'Imported.');
+    }
+
+    /**
+     * Resolve granular Spatie permissions for this controller and view.
+     *
+     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
+     */
+    private function permissions(): array
+    {
+        $user = auth()->user();
+
+        return [
+            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
+            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
+            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
+            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
+            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
+            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
+        ];
     }
 }

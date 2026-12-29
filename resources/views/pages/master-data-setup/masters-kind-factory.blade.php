@@ -4,91 +4,28 @@
 @section('heading', 'Master Data Setup — Company / Factory')
 
 @section('page')
+    @include('partials.master-data-tabs')
 
-    <nav class="md-card md-tabs">
-        @foreach ([
-            'masters-kind-factory' => 'Company / Factory',
-            'masters-kind-floor' => 'Floor',
-            'masters-kind-pm' => 'PM / Supervisor',
-            'masters-kind-line' => 'Sewing Line',
-            'masters-kind-buyer' => 'Buyer',
-            'masters-kind-item' => 'Item',
-            'masters-kind-merchandiser' => 'Merchandiser',
-            'masters-kind-cost' => 'CPM & Working Hour',
-            'masters-kind-defaults' => 'Production Defaults',
-            'capacity-employees' => 'Employee',
-        ] as $slug => $label)
-            <a href="{{ url('Master-Data-Setup/' . $slug) }}"
-                class="{{ request()->is('Master-Data-Setup/' . $slug) ? 'on' : '' }}">{{ $label }}</a>
-        @endforeach
-    </nav>
-
-    @php($page = 'Master-Data-Setup/masters-kind-factory')
-    @php($canEdit = auth()->user()->canScreen(screen_for($page), 'edit'))
-
-    @if ($canEdit)
+    @can('master-data-setup.masters-kind-factory.create')
         <section class="md-card md-toolbar">
-            <button type="button" id="openFactoryModal">Add Company / Factory</button>
-
+            <button type="button" id="addFactory">Add Company / Factory</button>
         </section>
+    @endcan
+    <dialog id="factoryModal" class="md-dialog">
+        <div id="factoryFormBox">
+            @include('pages.master-data-setup.factory-form', ['edit' => null])
+        </div>
+    </dialog>
 
-        <dialog class="md-dialog" id="factoryModal" aria-labelledby="factoryModalTitle">
-            <div class="md-dialog-head">
-                <h5 id="factoryModalTitle">Add Company / Factory</h5>
-                <button type="button" class="close-modal" aria-label="Close">&times;</button>
-            </div>
-
-            <form id="factoryForm" method="post" class="md-form"
-                action="{{ route('master-data-setup.masters-kind-factory.store') }}">
-                @csrf
-                <input type="hidden" name="_method" id="formMethod" value="POST">
-
-                <label>Code *
-                    <input type="text" name="code" id="field_code" required>
-                </label>
-
-                <label>Name *
-                    <input type="text" name="name" id="field_name" required>
-                </label>
-
-                <label>Company No
-                    <input type="text" name="company_no" id="field_company_no">
-                </label>
-
-                <label>Day starts
-                    <input type="text" name="day_start" id="field_day_start" maxlength="10">
-                </label>
-
-                <label>Lunch break
-                    <input type="text" name="lunch_break" id="field_lunch_break">
-                </label>
-
-                <label>Active
-                    <select name="is_active" id="field_is_active">
-                        <option value="1">Yes</option>
-                        <option value="0">No</option>
-                    </select>
-                </label>
-
-                <p id="formMsg" role="alert" class="md-form-error" hidden></p>
-
-                <div class="md-form-actions">
-                    <button type="submit" id="submitBtn" data-no-busy="1">Add</button>
-                    <button type="button" class="close-modal md-cancel">Cancel</button>
-                </div>
-            </form>
-        </dialog>
-
-        <section class="md-card">
-            <a class="md-btn" href="{{ route('master-data-setup.masters-kind-factory.template') }}">Download template</a>
-            <form method="post" action="{{ route('master-data-setup.masters-kind-factory.import') }}"
-                enctype="multipart/form-data" class="in">
-                @csrf
-                <input type="file" name="file" accept=".csv" required style="width:auto">
-                <button>Import CSV</button>
-            </form>
-        </section>
-    @endif
+    {{-- <section class="md-card">
+        <a class="md-btn" href="{{ route('master-data-setup.masters-kind-factory.template') }}">Download template</a>
+        <form method="post" action="{{ route('master-data-setup.masters-kind-factory.import') }}"
+            enctype="multipart/form-data" class="in">
+            @csrf
+            <input type="file" name="file" accept=".csv" required style="width:auto">
+            <button>Import CSV</button>
+        </form>
+    </section> --}}
 
     <section class="md-card">
         <table id="factoryTable" style="width:100%">
@@ -104,7 +41,6 @@
                     <th>Actions</th>
                 </tr>
             </thead>
-
         </table>
     </section>
 @endsection
@@ -112,14 +48,10 @@
 @push('scripts')
     <script>
         $(function() {
+            var baseUrl = '/Master-Data-Setup/masters-kind-factory';
             var token = '{{ csrf_token() }}';
-            var storeUrl = '{{ route('master-data-setup.masters-kind-factory.store') }}';
-            var editUrlTemplate = '{{ route('master-data-setup.masters-kind-factory.edit', '__ID__') }}';
-            var updateUrlTemplate = '{{ route('master-data-setup.masters-kind-factory.update', '__ID__') }}';
-            var statusUrlTemplate = '{{ route('master-data-setup.masters-kind-factory.status', '__ID__') }}';
-
+            var blankForm = $('#factoryFormBox').html();
             var modal = document.getElementById('factoryModal');
-            var form = document.getElementById('factoryForm');
 
             var table = $('#factoryTable').DataTable({
                 processing: true,
@@ -142,7 +74,8 @@
                     },
                     {
                         data: 'name',
-                        name: 'name'
+                        name: 'name',
+                        defaultContent: ''
                     },
                     {
                         data: 'company_no',
@@ -196,31 +129,24 @@
                 });
             }
 
-            function openCreateModal() {
-                if (!modal || !form) return;
-                form.reset();
-                form.setAttribute('action', storeUrl);
-                $('#formMethod').val('POST');
-                $('#field_is_active').val('1');
-                $('#factoryModalTitle').text('Add Company / Factory');
-                $('#submitBtn').text('Add');
-                $('#formMsg').prop('hidden', true);
+            function openModal(html) {
+                $('#factoryFormBox').html(html);
                 modal.showModal();
             }
 
-            if (modal) {
-                $('#openFactoryModal').on('click', openCreateModal);
+            $('#addFactory').on('click', function() {
+                openModal(blankForm);
+            });
 
-                $(document).on('click', '.close-modal', function() {
-                    modal.close();
-                });
+            $(document).on('click', '.close-modal', function() {
+                modal.close();
+            });
 
-                modal.addEventListener('click', function(event) {
-                    if (event.target === modal) modal.close();
-                });
-            }
+            modal.addEventListener('click', function(event) {
+                if (event.target === modal) modal.close();
+            });
 
-            // Add + Update via AJAX in modal
+            // Add + Update
             $(document).on('submit', '#factoryForm', function(e) {
                 e.preventDefault();
                 $('#formMsg').prop('hidden', true);
@@ -232,7 +158,7 @@
                     data: $(this).serialize(),
                     dataType: 'json',
                     success: function(response) {
-                        if (modal) modal.close();
+                        modal.close();
                         table.ajax.reload(null, false);
                         showSuccess(response.message);
                     },
@@ -245,41 +171,13 @@
                 });
             });
 
-            // Load row data and open Edit modal
             $(document).on('click', '.edit', function() {
-                if (!modal || !form) return;
-                var id = $(this).data('id');
-                $('#formMsg').prop('hidden', true);
-
-                $.ajax({
-                    url: editUrlTemplate.replace('__ID__', id),
-                    type: 'GET',
-                    dataType: 'json',
-                    success: function(response) {
-                        var row = response.data;
-                        form.setAttribute('action', updateUrlTemplate.replace('__ID__', row
-                        .id));
-                        $('#formMethod').val('PUT');
-                        $('#field_code').val(row.code || '');
-                        $('#field_name').val(row.name || '');
-                        $('#field_company_no').val(row.company_no || '');
-                        $('#field_day_start').val(row.day_start || '');
-                        $('#field_lunch_break').val(row.lunch_break || '');
-                        $('#field_is_active').val(row.is_active ? '1' : '0');
-                        $('#factoryModalTitle').text('Edit Company / Factory');
-                        $('#submitBtn').text('Save changes');
-                        modal.showModal();
-                    },
-                    error: showError
-                });
+                $.get(baseUrl + '/edit/' + $(this).data('id'), openModal).fail(showError);
             });
 
-            // Toggle active status
             $(document).on('click', '.status-toggle', function() {
-                var id = $(this).data('id');
-
                 $.ajax({
-                    url: statusUrlTemplate.replace('__ID__', id),
+                    url: baseUrl + '/status/' + $(this).data('id'),
                     type: 'PUT',
                     data: {
                         _token: token
@@ -293,10 +191,9 @@
                 });
             });
 
-            // Delete with SweetAlert2 confirmation
             $(document).on('submit', '.delete-form', function(e) {
                 e.preventDefault();
-                var deleteForm = $(this);
+                var form = $(this);
 
                 Swal.fire({
                     icon: 'warning',
@@ -311,9 +208,9 @@
                     }
 
                     $.ajax({
-                        url: deleteForm.attr('action'),
+                        url: form.attr('action'),
                         type: 'POST',
-                        data: deleteForm.serialize(),
+                        data: form.serialize(),
                         dataType: 'json',
                         success: function(response) {
                             table.ajax.reload(null, false);

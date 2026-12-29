@@ -25,7 +25,12 @@
     .md th, .md td { padding: 8px; border-bottom: 1px solid #eef2f7; white-space: nowrap; }
     .md form.in { display: inline; }
 </style>
-@php($canEdit = auth()->user()->canScreen(screen_for($page), 'edit'))
+@php($permUser = auth()->user())
+@php($canCreate = $permUser->canMenu($page, 'create'))
+@php($canEdit = $permUser->canMenu($page, 'edit'))
+@php($canDelete = $permUser->canMenu($page, 'delete'))
+@php($canTemplate = $permUser->canMenu($page, 'template'))
+@php($canImport = $permUser->canMenu($page, 'import'))
 @php($isSetupModalPage = true)
 <main class="content md">
     <nav class="md-card md-tabs">
@@ -44,10 +49,12 @@
     @if (session('ok')) <div class="md-card" role="status" style="color:#047857">{{ session('ok') }}</div> @endif
     @if ($errors->any()) <div class="md-card" role="alert" style="color:#b91c1c">{{ $errors->first() }}</div> @endif
 
-    @if ($canEdit)
+    @if ($canCreate || $canEdit)
         @if ($isSetupModalPage)
             <section class="md-card md-setup-actions">
+                @if (($edit && $canEdit) || (! $edit && $canCreate))
                 <button type="button" id="openSetupModal">{{ $edit ? 'Edit '.$title : 'Add '.$title }}</button>
+                @endif
             </section>
             <dialog class="md-setup-modal" id="setupModal" aria-labelledby="setupModalTitle">
                 <section class="md-card">
@@ -147,13 +154,20 @@
             </form>
         </section>
         @endif
+    @endif
+
+    @if ($canTemplate || $canImport)
         <section class="md-card">
+            @if ($canTemplate)
             <a class="md-btn" href="{{ route('master-data-setup.masters-kind-factory.template') }}">Download template</a>
+            @endif
+            @if ($canImport)
             <form method="post" action="{{ route('master-data-setup.masters-kind-factory.import') }}" enctype="multipart/form-data" class="in">
                 @csrf
                 <input type="file" name="file" accept=".csv" required style="width:auto">
                 <button>Import CSV</button>
             </form>
+            @endif
         </section>
     @endif
 
@@ -171,6 +185,8 @@
                         <td>
                             @if ($canEdit)
                                 <a class="{{ $isSetupModalPage ? 'md-edit-btn' : '' }}" href="{{ route('master-data-setup.masters-kind-factory.edit', $row->id) }}">Edit</a>
+                            @endif
+                            @if ($canDelete)
                                 <form method="post" action="{{ route('master-data-setup.masters-kind-factory.destroy', $row->id) }}" class="in" onsubmit="return confirm('Delete korben?')">@csrf @method('DELETE')<button style="background:#b91c1c">Delete</button></form>
                             @endif
                         </td>

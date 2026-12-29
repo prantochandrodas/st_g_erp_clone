@@ -29,28 +29,35 @@ class LocalAgentController extends Controller
             abort(404);
         }
 
-        $canEdit = auth()->user()->canScreen(screen_for('Merchandising-Masters/masters-kind-localagent'), 'edit');
+        $permUser = auth()->user();
+        $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-localagent', 'edit');
+        $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-localagent', 'status');
+        $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-localagent', 'delete');
 
         return DataTables::of(LocalAgent::query()->orderByDesc('id'))
             ->editColumn('is_active', function (LocalAgent $row): string {
                 return $row->is_active ? 'Yes' : 'No';
             })
-            ->addColumn('action', function (LocalAgent $row) use ($canEdit): string {
-                if (! $canEdit) {
-                    return '';
+            ->addColumn('action', function (LocalAgent $row) use ($canEdit, $canStatus, $canDelete): string {
+                $buttons = '';
+
+                if ($canEdit) {
+                    $buttons .= '<button type="button" class="edit" data-id="'.$row->id.'">Edit</button> ';
                 }
 
-                $editBtn = '<button type="button" class="edit" data-id="'.$row->id.'">Edit</button> ';
-
-                $statusBtn = '<button type="button" class="status-toggle" data-id="'.$row->id.'">'
+                if ($canStatus) {
+                    $buttons .= '<button type="button" class="status-toggle" data-id="'.$row->id.'">'
                     .($row->is_active ? 'Deactivate' : 'Activate').'</button> ';
+                }
 
-                $deleteBtn = '<form action="'.route('merchandising-masters.masters-kind-localagent.destroy', $row->id).'" method="POST" class="in delete-form">'
+                if ($canDelete) {
+                    $buttons .= '<form action="'.route('merchandising-masters.masters-kind-localagent.destroy', $row->id).'" method="POST" class="in delete-form">'
                     .csrf_field().method_field('DELETE')
                     .'<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
                     .'</form>';
+                }
 
-                return $editBtn.$statusBtn.$deleteBtn;
+                return $buttons;
             })
             ->rawColumns(['action'])
             ->make(true);

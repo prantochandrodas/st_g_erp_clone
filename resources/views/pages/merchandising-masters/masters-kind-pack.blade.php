@@ -7,13 +7,19 @@
     @include('partials.masters-tabs')
 
     @php($page = 'Merchandising-Masters/masters-kind-pack')
-    @php($canEdit = auth()->user()->canScreen(screen_for($page), 'edit'))
+    @php($permUser = auth()->user())
+    @php($canCreate = $permUser->canMenu($page, 'create'))
+    @php($canEdit = $permUser->canMenu($page, 'edit'))
+    @php($canTemplate = $permUser->canMenu($page, 'template'))
+    @php($canImport = $permUser->canMenu($page, 'import'))
 
-    @if ($canEdit)
+    @if ($canCreate)
         <section class="md-card md-toolbar">
             <button type="button" id="openPackModal">Add Pack Type</button>
         </section>
+    @endif
 
+    @if ($canCreate || $canEdit)
         <dialog class="md-dialog" id="packModal" aria-labelledby="packModalTitle">
             <div class="md-dialog-head">
                 <h5 id="packModalTitle">Add Pack Type</h5>
@@ -48,15 +54,21 @@
                 </div>
             </form>
         </dialog>
+    @endif
 
+    @if ($canTemplate || $canImport)
         <section class="md-card">
-            <a class="md-btn" href="{{ route('merchandising-masters.masters-kind-pack.template') }}">Download template</a>
-            <form method="post" action="{{ route('merchandising-masters.masters-kind-pack.import') }}"
+            @if ($canTemplate)
+                <a class="md-btn" href="{{ route('merchandising-masters.masters-kind-pack.template') }}">Download template</a>
+            @endif
+            @if ($canImport)
+                <form method="post" action="{{ route('merchandising-masters.masters-kind-pack.import') }}"
                 enctype="multipart/form-data" class="in">
                 @csrf
                 <input type="file" name="file" accept=".csv" required style="width:auto">
                 <button>Import CSV</button>
             </form>
+            @endif
         </section>
     @endif
 

@@ -6,15 +6,23 @@
 @section('page')
     @include('partials.masters-tabs')
 
-    <section class="md-card md-toolbar">
+    @php($permUser = auth()->user())
+    @php($canCreate = $permUser->canMenu('Merchandising-Masters/masters-kind-gmtitem', 'create'))
+    @php($canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-gmtitem', 'edit'))
+
+    @if ($canCreate)
+        <section class="md-card md-toolbar">
         <button type="button" id="addGmtItem">Add GMT Item</button>
     </section>
+    @endif
 
-    <dialog id="gmtItemModal" class="md-dialog">
+    @if ($canCreate || $canEdit)
+        <dialog id="gmtItemModal" class="md-dialog">
         <div id="gmtItemFormBox">
             @include('pages.merchandising-masters.gmtitem-form', ['edit' => null])
         </div>
     </dialog>
+    @endif
 
     {{-- Download template ar Import CSV apatoto bondho
     <section class="md-card">

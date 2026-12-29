@@ -7,6 +7,7 @@ use App\Models\Season;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
 class SeasonController extends Controller
@@ -20,6 +21,10 @@ class SeasonController extends Controller
     {
         if ($request->ajax()) {
             $pbuyers = DB::table('pbuyers')->pluck('name', 'id');
+            $permUser = auth()->user();
+            $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-season', 'edit');
+            $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-season', 'status');
+            $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-season', 'delete');
 
             return DataTables::of(Season::query()->orderByDesc('id'))
                 ->editColumn('pbuyer_id', function ($row) use ($pbuyers) {
@@ -28,18 +33,26 @@ class SeasonController extends Controller
                 ->editColumn('is_active', function ($row) {
                     return $row->is_active ? 'Yes' : 'No';
                 })
-                ->addColumn('action', function ($row) {
-                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+                ->addColumn('action', function ($row) use ($canEdit, $canStatus, $canDelete) {
+                    $buttons = '';
 
-                    $statusBtn = '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
-                        . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
+                    if ($canEdit) {
+                        $buttons .= '<button type="button" class="edit" data-id="'.$row->id.'">Edit</button> ';
+                    }
 
-                    $deleteBtn = '<form action="' . route('merchandising-masters.masters-kind-season.distroy', $row->id) . '" method="POST" class="in delete-form">
-                        ' . csrf_field() . method_field('DELETE') . '
+                    if ($canStatus) {
+                        $buttons .= '<button type="button" class="status-toggle" data-id="'.$row->id.'">'
+                            .($row->is_active ? 'Deactivate' : 'Activate').'</button> ';
+                    }
+
+                    if ($canDelete) {
+                        $buttons .= '<form action="'.route('merchandising-masters.masters-kind-season.distroy', $row->id).'" method="POST" class="in delete-form">
+                        '.csrf_field().method_field('DELETE').'
                         <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
                     </form>';
+                    }
 
-                    return $editBtn . $statusBtn . $deleteBtn;
+                    return $buttons;
                 })
                 ->rawColumns(['action'])
                 ->make(true);
@@ -66,10 +79,12 @@ class SeasonController extends Controller
             ]);
 
             DB::commit();
+
             return response()->json(['success' => true, 'message' => 'Season Created Successfully!']);
         } catch (\Exception $e) {
             DB::rollBack();
             report($e);
+
             return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
         }
     }
@@ -107,10 +122,12 @@ class SeasonController extends Controller
             ]);
 
             DB::commit();
+
             return response()->json(['success' => true, 'message' => 'Season Updated Successfully!']);
         } catch (\Exception $e) {
             DB::rollBack();
             report($e);
+
             return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
         }
     }
@@ -140,6 +157,7 @@ class SeasonController extends Controller
             $find->delete();
         } catch (\Exception $e) {
             report($e);
+
             return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
         }
 
@@ -158,7 +176,7 @@ class SeasonController extends Controller
         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
-        $headers = array_map(fn($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+        $headers = array_map(fn ($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
 
         DB::transaction(function () use ($handle, $headers) {
             $line = 1;
@@ -184,8 +202,8 @@ class SeasonController extends Controller
                 ]);
 
                 if ($validator->fails()) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        'file' => "Line {$line}: " . $validator->errors()->first(),
+                    throw ValidationException::withMessages([
+                        'file' => "Line {$line}: ".$validator->errors()->first(),
                     ]);
                 }
 

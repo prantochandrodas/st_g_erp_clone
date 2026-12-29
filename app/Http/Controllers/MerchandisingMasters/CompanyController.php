@@ -7,6 +7,7 @@ use App\Models\Company;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
 class CompanyController extends Controller
@@ -19,22 +20,35 @@ class CompanyController extends Controller
     public function getdata(Request $request)
     {
         if ($request->ajax()) {
+            $permUser = auth()->user();
+            $canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-company', 'edit');
+            $canStatus = $permUser->canMenu('Merchandising-Masters/masters-kind-company', 'status');
+            $canDelete = $permUser->canMenu('Merchandising-Masters/masters-kind-company', 'delete');
+
             return DataTables::of(Company::query()->orderByDesc('id'))
                 ->editColumn('is_active', function ($row) {
                     return $row->is_active ? 'Yes' : 'No';
                 })
-                ->addColumn('action', function ($row) {
-                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+                ->addColumn('action', function ($row) use ($canEdit, $canStatus, $canDelete) {
+                    $buttons = '';
 
-                    $statusBtn = '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
-                        . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
+                    if ($canEdit) {
+                        $buttons .= '<button type="button" class="edit" data-id="'.$row->id.'">Edit</button> ';
+                    }
 
-                    $deleteBtn = '<form action="' . route('merchandising-masters.masters-kind-company.distroy', $row->id) . '" method="POST" class="in delete-form">
-                        ' . csrf_field() . method_field('DELETE') . '
+                    if ($canStatus) {
+                        $buttons .= '<button type="button" class="status-toggle" data-id="'.$row->id.'">'
+                        .($row->is_active ? 'Deactivate' : 'Activate').'</button> ';
+                    }
+
+                    if ($canDelete) {
+                        $buttons .= '<form action="'.route('merchandising-masters.masters-kind-company.distroy', $row->id).'" method="POST" class="in delete-form">
+                        '.csrf_field().method_field('DELETE').'
                         <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
                     </form>';
+                    }
 
-                    return $editBtn . $statusBtn . $deleteBtn;
+                    return $buttons;
                 })
                 ->rawColumns(['action'])
                 ->make(true);
@@ -61,10 +75,12 @@ class CompanyController extends Controller
             ]);
 
             DB::commit();
+
             return response()->json(['success' => true, 'message' => 'Company Created Successfully!']);
         } catch (\Exception $e) {
             DB::rollBack();
             report($e);
+
             return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
         }
     }
@@ -85,7 +101,7 @@ class CompanyController extends Controller
         }
 
         $request->validate([
-            'no' => 'required|string|max:255|unique:companies,no,' . $find->id,
+            'no' => 'required|string|max:255|unique:companies,no,'.$find->id,
             'name' => 'required|string|max:255',
             'alias' => 'nullable|string|max:255',
             'is_active' => 'nullable|boolean',
@@ -102,10 +118,12 @@ class CompanyController extends Controller
             ]);
 
             DB::commit();
+
             return response()->json(['success' => true, 'message' => 'Company Updated Successfully!']);
         } catch (\Exception $e) {
             DB::rollBack();
             report($e);
+
             return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
         }
     }
@@ -135,6 +153,7 @@ class CompanyController extends Controller
             $find->delete();
         } catch (\Exception $e) {
             report($e);
+
             return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
         }
 
@@ -153,7 +172,7 @@ class CompanyController extends Controller
         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
-        $headers = array_map(fn($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+        $headers = array_map(fn ($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
 
         DB::transaction(function () use ($handle, $headers) {
             $line = 1;
@@ -173,8 +192,8 @@ class CompanyController extends Controller
                 ]);
 
                 if ($validator->fails()) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        'file' => "Line {$line}: " . $validator->errors()->first(),
+                    throw ValidationException::withMessages([
+                        'file' => "Line {$line}: ".$validator->errors()->first(),
                     ]);
                 }
 

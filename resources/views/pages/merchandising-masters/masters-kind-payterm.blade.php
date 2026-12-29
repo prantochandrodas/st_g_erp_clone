@@ -6,15 +6,23 @@
 @section('page')
     @include('partials.masters-tabs')
 
-    <section class="md-card md-toolbar">
+    @php($permUser = auth()->user())
+    @php($canCreate = $permUser->canMenu('Merchandising-Masters/masters-kind-payterm', 'create'))
+    @php($canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-payterm', 'edit'))
+
+    @if ($canCreate)
+        <section class="md-card md-toolbar">
         <button type="button" id="addPayTerm">Add Pay Term</button>
     </section>
+    @endif
 
-    <dialog id="payTermModal" class="md-dialog">
+    @if ($canCreate || $canEdit)
+        <dialog id="payTermModal" class="md-dialog">
         <div id="payTermFormBox">
             @include('pages.merchandising-masters.payterm-form', ['edit' => null])
         </div>
     </dialog>
+    @endif
 
     {{-- Download template ar Import CSV apatoto bondho
     <section class="md-card">

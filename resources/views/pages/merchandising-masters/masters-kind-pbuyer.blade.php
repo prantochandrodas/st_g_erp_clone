@@ -6,15 +6,23 @@
 @section('page')
     @include('partials.masters-tabs')
 
-    <section class="md-card md-toolbar">
+    @php($permUser = auth()->user())
+    @php($canCreate = $permUser->canMenu('Merchandising-Masters/masters-kind-pbuyer', 'create'))
+    @php($canEdit = $permUser->canMenu('Merchandising-Masters/masters-kind-pbuyer', 'edit'))
+
+    @if ($canCreate)
+        <section class="md-card md-toolbar">
         <button type="button" id="addPbuyer">Add Buyer</button>
     </section>
+    @endif
 
-    <dialog id="pbuyerModal" class="md-dialog">
+    @if ($canCreate || $canEdit)
+        <dialog id="pbuyerModal" class="md-dialog">
         <div id="pbuyerFormBox">
             @include('pages.merchandising-masters.pbuyer-form', ['edit' => null])
         </div>
     </dialog>
+    @endif
 
     {{-- Download template ar Import CSV apatoto bondho
     <section class="md-card">
