@@ -6,9 +6,11 @@
 @section('page')
     @include('partials.master-data-tabs')
 
-    <section class="md-card md-toolbar">
-        <button type="button" id="addCpmRate">Add CPM &amp; Working Hour</button>
-    </section>
+    @can('master-data-setup.masters-kind-cost.create')
+        <section class="md-card md-toolbar">
+            <button type="button" id="addCpmRate">Add CPM &amp; Working Hour</button>
+        </section>
+    @endcan
 
     <dialog id="cpmRateModal" class="md-dialog">
         <div id="cpmRateFormBox">

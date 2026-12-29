@@ -5,12 +5,27 @@ namespace App\Http\Controllers\MasterDataSetup;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Yajra\DataTables\Facades\DataTables;
 
-class EmployeeController extends Controller
+class EmployeeController extends Controller implements HasMiddleware
 {
+    public static function middleware(): array
+    {
+        return [
+            'auth',
+            new Middleware('permission:master-data-setup.capacity-employees.view', only: ['index', 'getdata']),
+            new Middleware('permission:master-data-setup.capacity-employees.create', only: ['store']),
+            new Middleware('permission:master-data-setup.capacity-employees.edit', only: ['edit', 'update']),
+            new Middleware('permission:master-data-setup.capacity-employees.delete', only: ['distroy']),
+            new Middleware('permission:master-data-setup.capacity-employees.template', only: ['template']),
+            new Middleware('permission:master-data-setup.capacity-employees.import', only: ['import']),
+        ];
+    }
+
     public function index()
     {
         return view('pages.master-data-setup.capacity-employees', $this->options());
@@ -21,14 +36,21 @@ class EmployeeController extends Controller
         if ($request->ajax()) {
             return DataTables::of(Employee::query()->orderByDesc('id'))
                 ->addColumn('action', function ($row) {
-                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+                    $user = auth()->user();
+                    $buttons = '';
 
-                    $deleteBtn = '<form action="' . route('master-data-setup.capacity-employees.distroy', $row->id) . '" method="POST" class="in delete-form">
-                        ' . csrf_field() . method_field('DELETE') . '
-                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
-                    </form>';
+                    if ($user->can('master-data-setup.capacity-employees.edit')) {
+                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+                    }
 
-                    return $editBtn . $deleteBtn;
+                    if ($user->can('master-data-setup.capacity-employees.delete')) {
+                        $buttons .= '<form action="' . route('master-data-setup.capacity-employees.distroy', $row->id) . '" method="POST" class="in delete-form">'
+                            . csrf_field() . method_field('DELETE')
+                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
+                            . '</form>';
+                    }
+
+                    return $buttons;
                 })
                 ->rawColumns(['action'])
                 ->make(true);

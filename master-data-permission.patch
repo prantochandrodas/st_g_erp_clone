@@ -1,0 +1,773 @@
+diff --git a/app/Http/Controllers/MasterDataSetup/BuyerController.php b/app/Http/Controllers/MasterDataSetup/BuyerController.php
+index 0336624..7298f7f 100644
+--- a/app/Http/Controllers/MasterDataSetup/BuyerController.php
++++ b/app/Http/Controllers/MasterDataSetup/BuyerController.php
+@@ -5,12 +5,28 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\Buyer;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class BuyerController extends Controller
++class BuyerController extends Controller implements HasMiddleware
+ {
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:master-data-setup.masters-kind-buyer.view', only: ['index', 'getdata']),
++            new Middleware('permission:master-data-setup.masters-kind-buyer.create', only: ['store']),
++            new Middleware('permission:master-data-setup.masters-kind-buyer.edit', only: ['edit', 'update']),
++            new Middleware('permission:master-data-setup.masters-kind-buyer.status', only: ['statusUpdate']),
++            new Middleware('permission:master-data-setup.masters-kind-buyer.delete', only: ['distroy']),
++            new Middleware('permission:master-data-setup.masters-kind-buyer.template', only: ['template']),
++            new Middleware('permission:master-data-setup.masters-kind-buyer.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.master-data-setup.masters-kind-buyer');
+@@ -24,17 +40,26 @@ public function getdata(Request $request)
+                     return $row->is_active ? 'Yes' : 'No';
+                 })
+                 ->addColumn('action', function ($row) {
+-                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+-
+-                    $statusBtn = '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
+-                        . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
+-
+-                    $deleteBtn = '<form action="' . route('master-data-setup.masters-kind-buyer.distroy', $row->id) . '" method="POST" class="in delete-form">
+-                        ' . csrf_field() . method_field('DELETE') . '
+-                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
+-                    </form>';
+-
+-                    return $editBtn . $statusBtn . $deleteBtn;
++                    $user = auth()->user();
++                    $buttons = '';
++
++                    if ($user->can('master-data-setup.masters-kind-buyer.edit')) {
++                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++                    }
++
++                    if ($user->can('master-data-setup.masters-kind-buyer.status')) {
++                        $buttons .= '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
++                            . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
++                    }
++
++                    if ($user->can('master-data-setup.masters-kind-buyer.delete')) {
++                        $buttons .= '<form action="' . route('master-data-setup.masters-kind-buyer.distroy', $row->id) . '" method="POST" class="in delete-form">'
++                            . csrf_field() . method_field('DELETE')
++                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
++                            . '</form>';
++                    }
++
++                    return $buttons;
+                 })
+                 ->rawColumns(['action'])
+                 ->make(true);
+diff --git a/app/Http/Controllers/MasterDataSetup/CpmRateController.php b/app/Http/Controllers/MasterDataSetup/CpmRateController.php
+index 1108169..d4bf8af 100644
+--- a/app/Http/Controllers/MasterDataSetup/CpmRateController.php
++++ b/app/Http/Controllers/MasterDataSetup/CpmRateController.php
+@@ -5,12 +5,27 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\CpmRate;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class CpmRateController extends Controller
++class CpmRateController extends Controller implements HasMiddleware
+ {
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:master-data-setup.masters-kind-cost.view', only: ['index', 'getdata']),
++            new Middleware('permission:master-data-setup.masters-kind-cost.create', only: ['store']),
++            new Middleware('permission:master-data-setup.masters-kind-cost.edit', only: ['edit', 'update']),
++            new Middleware('permission:master-data-setup.masters-kind-cost.delete', only: ['distroy']),
++            new Middleware('permission:master-data-setup.masters-kind-cost.template', only: ['template']),
++            new Middleware('permission:master-data-setup.masters-kind-cost.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.master-data-setup.masters-kind-cost', $this->options());
+@@ -26,14 +41,21 @@ public function getdata(Request $request)
+                     return $factories[$row->factory_id] ?? '—';
+                 })
+                 ->addColumn('action', function ($row) {
+-                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++                    $user = auth()->user();
++                    $buttons = '';
++
++                    if ($user->can('master-data-setup.masters-kind-cost.edit')) {
++                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++                    }
+ 
+-                    $deleteBtn = '<form action="' . route('master-data-setup.masters-kind-cost.distroy', $row->id) . '" method="POST" class="in delete-form">
+-                        ' . csrf_field() . method_field('DELETE') . '
+-                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
+-                    </form>';
++                    if ($user->can('master-data-setup.masters-kind-cost.delete')) {
++                        $buttons .= '<form action="' . route('master-data-setup.masters-kind-cost.distroy', $row->id) . '" method="POST" class="in delete-form">'
++                            . csrf_field() . method_field('DELETE')
++                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
++                            . '</form>';
++                    }
+ 
+-                    return $editBtn . $deleteBtn;
++                    return $buttons;
+                 })
+                 ->rawColumns(['action'])
+                 ->make(true);
+diff --git a/app/Http/Controllers/MasterDataSetup/EmployeeController.php b/app/Http/Controllers/MasterDataSetup/EmployeeController.php
+index 10dcefd..2703b29 100644
+--- a/app/Http/Controllers/MasterDataSetup/EmployeeController.php
++++ b/app/Http/Controllers/MasterDataSetup/EmployeeController.php
+@@ -5,12 +5,27 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\Employee;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class EmployeeController extends Controller
++class EmployeeController extends Controller implements HasMiddleware
+ {
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:master-data-setup.capacity-employees.view', only: ['index', 'getdata']),
++            new Middleware('permission:master-data-setup.capacity-employees.create', only: ['store']),
++            new Middleware('permission:master-data-setup.capacity-employees.edit', only: ['edit', 'update']),
++            new Middleware('permission:master-data-setup.capacity-employees.delete', only: ['distroy']),
++            new Middleware('permission:master-data-setup.capacity-employees.template', only: ['template']),
++            new Middleware('permission:master-data-setup.capacity-employees.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.master-data-setup.capacity-employees', $this->options());
+@@ -21,14 +36,21 @@ public function getdata(Request $request)
+         if ($request->ajax()) {
+             return DataTables::of(Employee::query()->orderByDesc('id'))
+                 ->addColumn('action', function ($row) {
+-                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++                    $user = auth()->user();
++                    $buttons = '';
++
++                    if ($user->can('master-data-setup.capacity-employees.edit')) {
++                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++                    }
+ 
+-                    $deleteBtn = '<form action="' . route('master-data-setup.capacity-employees.distroy', $row->id) . '" method="POST" class="in delete-form">
+-                        ' . csrf_field() . method_field('DELETE') . '
+-                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
+-                    </form>';
++                    if ($user->can('master-data-setup.capacity-employees.delete')) {
++                        $buttons .= '<form action="' . route('master-data-setup.capacity-employees.distroy', $row->id) . '" method="POST" class="in delete-form">'
++                            . csrf_field() . method_field('DELETE')
++                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
++                            . '</form>';
++                    }
+ 
+-                    return $editBtn . $deleteBtn;
++                    return $buttons;
+                 })
+                 ->rawColumns(['action'])
+                 ->make(true);
+diff --git a/app/Http/Controllers/MasterDataSetup/FloorController.php b/app/Http/Controllers/MasterDataSetup/FloorController.php
+index 77361b1..39f2d23 100644
+--- a/app/Http/Controllers/MasterDataSetup/FloorController.php
++++ b/app/Http/Controllers/MasterDataSetup/FloorController.php
+@@ -5,13 +5,28 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\Floor;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Illuminate\Validation\Rule;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class FloorController extends Controller
++class FloorController extends Controller implements HasMiddleware
+ {
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:master-data-setup.masters-kind-floor.view', only: ['index', 'getdata']),
++            new Middleware('permission:master-data-setup.masters-kind-floor.create', only: ['store']),
++            new Middleware('permission:master-data-setup.masters-kind-floor.edit', only: ['edit', 'update']),
++            new Middleware('permission:master-data-setup.masters-kind-floor.delete', only: ['distroy']),
++            new Middleware('permission:master-data-setup.masters-kind-floor.template', only: ['template']),
++            new Middleware('permission:master-data-setup.masters-kind-floor.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.master-data-setup.masters-kind-floor', $this->options());
+@@ -27,14 +42,21 @@ public function getdata(Request $request)
+                     return $factories[$row->factory_id] ?? '—';
+                 })
+                 ->addColumn('action', function ($row) {
+-                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++                    $user = auth()->user();
++                    $buttons = '';
++
++                    if ($user->can('master-data-setup.masters-kind-floor.edit')) {
++                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++                    }
+ 
+-                    $deleteBtn = '<form action="' . route('master-data-setup.masters-kind-floor.distroy', $row->id) . '" method="POST" class="in delete-form">
+-                        ' . csrf_field() . method_field('DELETE') . '
+-                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
+-                    </form>';
++                    if ($user->can('master-data-setup.masters-kind-floor.delete')) {
++                        $buttons .= '<form action="' . route('master-data-setup.masters-kind-floor.distroy', $row->id) . '" method="POST" class="in delete-form">'
++                            . csrf_field() . method_field('DELETE')
++                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
++                            . '</form>';
++                    }
+ 
+-                    return $editBtn . $deleteBtn;
++                    return $buttons;
+                 })
+                 ->rawColumns(['action'])
+                 ->make(true);
+diff --git a/app/Http/Controllers/MasterDataSetup/ItemController.php b/app/Http/Controllers/MasterDataSetup/ItemController.php
+index a16042e..03f7992 100644
+--- a/app/Http/Controllers/MasterDataSetup/ItemController.php
++++ b/app/Http/Controllers/MasterDataSetup/ItemController.php
+@@ -5,12 +5,27 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\Item;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class ItemController extends Controller
++class ItemController extends Controller implements HasMiddleware
+ {
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:master-data-setup.masters-kind-item.view', only: ['index', 'getdata']),
++            new Middleware('permission:master-data-setup.masters-kind-item.create', only: ['store']),
++            new Middleware('permission:master-data-setup.masters-kind-item.edit', only: ['edit', 'update']),
++            new Middleware('permission:master-data-setup.masters-kind-item.delete', only: ['distroy']),
++            new Middleware('permission:master-data-setup.masters-kind-item.template', only: ['template']),
++            new Middleware('permission:master-data-setup.masters-kind-item.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.master-data-setup.masters-kind-item');
+@@ -21,14 +36,21 @@ public function getdata(Request $request)
+         if ($request->ajax()) {
+             return DataTables::of(Item::query()->orderByDesc('id'))
+                 ->addColumn('action', function ($row) {
+-                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++                    $user = auth()->user();
++                    $buttons = '';
++
++                    if ($user->can('master-data-setup.masters-kind-item.edit')) {
++                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++                    }
+ 
+-                    $deleteBtn = '<form action="' . route('master-data-setup.masters-kind-item.distroy', $row->id) . '" method="POST" class="in delete-form">
+-                        ' . csrf_field() . method_field('DELETE') . '
+-                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
+-                    </form>';
++                    if ($user->can('master-data-setup.masters-kind-item.delete')) {
++                        $buttons .= '<form action="' . route('master-data-setup.masters-kind-item.distroy', $row->id) . '" method="POST" class="in delete-form">'
++                            . csrf_field() . method_field('DELETE')
++                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
++                            . '</form>';
++                    }
+ 
+-                    return $editBtn . $deleteBtn;
++                    return $buttons;
+                 })
+                 ->rawColumns(['action'])
+                 ->make(true);
+diff --git a/app/Http/Controllers/MasterDataSetup/LineController.php b/app/Http/Controllers/MasterDataSetup/LineController.php
+index 0daeecb..75a801a 100644
+--- a/app/Http/Controllers/MasterDataSetup/LineController.php
++++ b/app/Http/Controllers/MasterDataSetup/LineController.php
+@@ -5,13 +5,29 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\Line;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Illuminate\Validation\Rule;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class LineController extends Controller
++class LineController extends Controller implements HasMiddleware
+ {
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:master-data-setup.masters-kind-line.view', only: ['index', 'getdata']),
++            new Middleware('permission:master-data-setup.masters-kind-line.create', only: ['store']),
++            new Middleware('permission:master-data-setup.masters-kind-line.edit', only: ['edit', 'update']),
++            new Middleware('permission:master-data-setup.masters-kind-line.status', only: ['statusUpdate']),
++            new Middleware('permission:master-data-setup.masters-kind-line.delete', only: ['distroy']),
++            new Middleware('permission:master-data-setup.masters-kind-line.template', only: ['template']),
++            new Middleware('permission:master-data-setup.masters-kind-line.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.master-data-setup.masters-kind-line', $this->options());
+@@ -34,17 +50,26 @@ public function getdata(Request $request)
+                     return $row->is_active ? 'Yes' : 'No';
+                 })
+                 ->addColumn('action', function ($row) {
+-                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+-
+-                    $statusBtn = '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
+-                        . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
+-
+-                    $deleteBtn = '<form action="' . route('master-data-setup.masters-kind-line.distroy', $row->id) . '" method="POST" class="in delete-form">
+-                        ' . csrf_field() . method_field('DELETE') . '
+-                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
+-                    </form>';
+-
+-                    return $editBtn . $statusBtn . $deleteBtn;
++                    $user = auth()->user();
++                    $buttons = '';
++
++                    if ($user->can('master-data-setup.masters-kind-line.edit')) {
++                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++                    }
++
++                    if ($user->can('master-data-setup.masters-kind-line.status')) {
++                        $buttons .= '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
++                            . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
++                    }
++
++                    if ($user->can('master-data-setup.masters-kind-line.delete')) {
++                        $buttons .= '<form action="' . route('master-data-setup.masters-kind-line.distroy', $row->id) . '" method="POST" class="in delete-form">'
++                            . csrf_field() . method_field('DELETE')
++                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
++                            . '</form>';
++                    }
++
++                    return $buttons;
+                 })
+                 ->rawColumns(['action'])
+                 ->make(true);
+diff --git a/app/Http/Controllers/MasterDataSetup/MerchandiserController.php b/app/Http/Controllers/MasterDataSetup/MerchandiserController.php
+index 6aaad64..32b39bb 100644
+--- a/app/Http/Controllers/MasterDataSetup/MerchandiserController.php
++++ b/app/Http/Controllers/MasterDataSetup/MerchandiserController.php
+@@ -5,12 +5,28 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\Merchandiser;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class MerchandiserController extends Controller
++class MerchandiserController extends Controller implements HasMiddleware
+ {
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:master-data-setup.masters-kind-merchandiser.view', only: ['index', 'getdata']),
++            new Middleware('permission:master-data-setup.masters-kind-merchandiser.create', only: ['store']),
++            new Middleware('permission:master-data-setup.masters-kind-merchandiser.edit', only: ['edit', 'update']),
++            new Middleware('permission:master-data-setup.masters-kind-merchandiser.status', only: ['statusUpdate']),
++            new Middleware('permission:master-data-setup.masters-kind-merchandiser.delete', only: ['distroy']),
++            new Middleware('permission:master-data-setup.masters-kind-merchandiser.template', only: ['template']),
++            new Middleware('permission:master-data-setup.masters-kind-merchandiser.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.master-data-setup.masters-kind-merchandiser');
+@@ -24,17 +40,26 @@ public function getdata(Request $request)
+                     return $row->is_active ? 'Yes' : 'No';
+                 })
+                 ->addColumn('action', function ($row) {
+-                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+-
+-                    $statusBtn = '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
+-                        . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
+-
+-                    $deleteBtn = '<form action="' . route('master-data-setup.masters-kind-merchandiser.distroy', $row->id) . '" method="POST" class="in delete-form">
+-                        ' . csrf_field() . method_field('DELETE') . '
+-                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
+-                    </form>';
+-
+-                    return $editBtn . $statusBtn . $deleteBtn;
++                    $user = auth()->user();
++                    $buttons = '';
++
++                    if ($user->can('master-data-setup.masters-kind-merchandiser.edit')) {
++                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++                    }
++
++                    if ($user->can('master-data-setup.masters-kind-merchandiser.status')) {
++                        $buttons .= '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
++                            . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
++                    }
++
++                    if ($user->can('master-data-setup.masters-kind-merchandiser.delete')) {
++                        $buttons .= '<form action="' . route('master-data-setup.masters-kind-merchandiser.distroy', $row->id) . '" method="POST" class="in delete-form">'
++                            . csrf_field() . method_field('DELETE')
++                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
++                            . '</form>';
++                    }
++
++                    return $buttons;
+                 })
+                 ->rawColumns(['action'])
+                 ->make(true);
+diff --git a/app/Http/Controllers/MasterDataSetup/ProductionDefaultController.php b/app/Http/Controllers/MasterDataSetup/ProductionDefaultController.php
+index 809ebcf..9fdd8c8 100644
+--- a/app/Http/Controllers/MasterDataSetup/ProductionDefaultController.php
++++ b/app/Http/Controllers/MasterDataSetup/ProductionDefaultController.php
+@@ -5,12 +5,27 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\ProductionDefault;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class ProductionDefaultController extends Controller
++class ProductionDefaultController extends Controller implements HasMiddleware
+ {
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:master-data-setup.masters-kind-defaults.view', only: ['index', 'getdata']),
++            new Middleware('permission:master-data-setup.masters-kind-defaults.create', only: ['store']),
++            new Middleware('permission:master-data-setup.masters-kind-defaults.edit', only: ['edit', 'update']),
++            new Middleware('permission:master-data-setup.masters-kind-defaults.delete', only: ['distroy']),
++            new Middleware('permission:master-data-setup.masters-kind-defaults.template', only: ['template']),
++            new Middleware('permission:master-data-setup.masters-kind-defaults.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.master-data-setup.masters-kind-defaults');
+@@ -21,14 +36,21 @@ public function getdata(Request $request)
+         if ($request->ajax()) {
+             return DataTables::of(ProductionDefault::query()->orderByDesc('id'))
+                 ->addColumn('action', function ($row) {
+-                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++                    $user = auth()->user();
++                    $buttons = '';
++
++                    if ($user->can('master-data-setup.masters-kind-defaults.edit')) {
++                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++                    }
+ 
+-                    $deleteBtn = '<form action="' . route('master-data-setup.masters-kind-defaults.distroy', $row->id) . '" method="POST" class="in delete-form">
+-                        ' . csrf_field() . method_field('DELETE') . '
+-                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
+-                    </form>';
++                    if ($user->can('master-data-setup.masters-kind-defaults.delete')) {
++                        $buttons .= '<form action="' . route('master-data-setup.masters-kind-defaults.distroy', $row->id) . '" method="POST" class="in delete-form">'
++                            . csrf_field() . method_field('DELETE')
++                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
++                            . '</form>';
++                    }
+ 
+-                    return $editBtn . $deleteBtn;
++                    return $buttons;
+                 })
+                 ->rawColumns(['action'])
+                 ->make(true);
+diff --git a/app/Http/Controllers/MasterDataSetup/ProductionManagerController.php b/app/Http/Controllers/MasterDataSetup/ProductionManagerController.php
+index ac3bdf6..f227080 100644
+--- a/app/Http/Controllers/MasterDataSetup/ProductionManagerController.php
++++ b/app/Http/Controllers/MasterDataSetup/ProductionManagerController.php
+@@ -5,12 +5,27 @@
+ use App\Http\Controllers\Controller;
+ use App\Models\ProductionManager;
+ use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Validator;
+ use Yajra\DataTables\Facades\DataTables;
+ 
+-class ProductionManagerController extends Controller
++class ProductionManagerController extends Controller implements HasMiddleware
+ {
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:master-data-setup.masters-kind-pm.view', only: ['index', 'getdata']),
++            new Middleware('permission:master-data-setup.masters-kind-pm.create', only: ['store']),
++            new Middleware('permission:master-data-setup.masters-kind-pm.edit', only: ['edit', 'update']),
++            new Middleware('permission:master-data-setup.masters-kind-pm.delete', only: ['distroy']),
++            new Middleware('permission:master-data-setup.masters-kind-pm.template', only: ['template']),
++            new Middleware('permission:master-data-setup.masters-kind-pm.import', only: ['import']),
++        ];
++    }
++
+     public function index()
+     {
+         return view('pages.master-data-setup.masters-kind-pm');
+@@ -21,14 +36,21 @@ public function getdata(Request $request)
+         if ($request->ajax()) {
+             return DataTables::of(ProductionManager::query()->orderByDesc('id'))
+                 ->addColumn('action', function ($row) {
+-                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++                    $user = auth()->user();
++                    $buttons = '';
++
++                    if ($user->can('master-data-setup.masters-kind-pm.edit')) {
++                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++                    }
+ 
+-                    $deleteBtn = '<form action="' . route('master-data-setup.masters-kind-pm.distroy', $row->id) . '" method="POST" class="in delete-form">
+-                        ' . csrf_field() . method_field('DELETE') . '
+-                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
+-                    </form>';
++                    if ($user->can('master-data-setup.masters-kind-pm.delete')) {
++                        $buttons .= '<form action="' . route('master-data-setup.masters-kind-pm.distroy', $row->id) . '" method="POST" class="in delete-form">'
++                            . csrf_field() . method_field('DELETE')
++                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
++                            . '</form>';
++                    }
+ 
+-                    return $editBtn . $deleteBtn;
++                    return $buttons;
+                 })
+                 ->rawColumns(['action'])
+                 ->make(true);
+diff --git a/app/Support/PermissionRegistry.php b/app/Support/PermissionRegistry.php
+index f2ebf8b..eb9d032 100644
+--- a/app/Support/PermissionRegistry.php
++++ b/app/Support/PermissionRegistry.php
+@@ -71,10 +71,10 @@ class PermissionRegistry
+         'Master-Data-Setup/masters-kind-factory' => ['view', 'create', 'edit', 'delete', 'status', 'import', 'template'],
+         'Master-Data-Setup/masters-kind-floor' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+         'Master-Data-Setup/masters-kind-pm' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+-        'Master-Data-Setup/masters-kind-line' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+-        'Master-Data-Setup/masters-kind-buyer' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
++        'Master-Data-Setup/masters-kind-line' => ['view', 'create', 'edit', 'delete', 'status', 'import', 'template'],
++        'Master-Data-Setup/masters-kind-buyer' => ['view', 'create', 'edit', 'delete', 'status', 'import', 'template'],
+         'Master-Data-Setup/masters-kind-item' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+-        'Master-Data-Setup/masters-kind-merchandiser' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
++        'Master-Data-Setup/masters-kind-merchandiser' => ['view', 'create', 'edit', 'delete', 'status', 'import', 'template'],
+         'Master-Data-Setup/masters-kind-cost' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+         'Master-Data-Setup/masters-kind-defaults' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+         'Master-Data-Setup/capacity-employees' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+diff --git a/resources/views/pages/master-data-setup/capacity-employees.blade.php b/resources/views/pages/master-data-setup/capacity-employees.blade.php
+index 9fba99b..8e5fa99 100644
+--- a/resources/views/pages/master-data-setup/capacity-employees.blade.php
++++ b/resources/views/pages/master-data-setup/capacity-employees.blade.php
+@@ -6,9 +6,11 @@
+ @section('page')
+     @include('partials.master-data-tabs')
+ 
+-    <section class="md-card md-toolbar">
+-        <button type="button" id="addEmployee">Add Employee</button>
+-    </section>
++    @can('master-data-setup.capacity-employees.create')
++        <section class="md-card md-toolbar">
++            <button type="button" id="addEmployee">Add Employee</button>
++        </section>
++    @endcan
+ 
+     <dialog id="employeeModal" class="md-dialog">
+         <div id="employeeFormBox">
+diff --git a/resources/views/pages/master-data-setup/masters-kind-buyer.blade.php b/resources/views/pages/master-data-setup/masters-kind-buyer.blade.php
+index 548db21..5fcb50a 100644
+--- a/resources/views/pages/master-data-setup/masters-kind-buyer.blade.php
++++ b/resources/views/pages/master-data-setup/masters-kind-buyer.blade.php
+@@ -6,9 +6,11 @@
+ @section('page')
+     @include('partials.master-data-tabs')
+ 
+-    <section class="md-card md-toolbar">
+-        <button type="button" id="addBuyer">Add Buyer</button>
+-    </section>
++    @can('master-data-setup.masters-kind-buyer.create')
++        <section class="md-card md-toolbar">
++            <button type="button" id="addBuyer">Add Buyer</button>
++        </section>
++    @endcan
+ 
+     <dialog id="buyerModal" class="md-dialog">
+         <div id="buyerFormBox">
+diff --git a/resources/views/pages/master-data-setup/masters-kind-cost.blade.php b/resources/views/pages/master-data-setup/masters-kind-cost.blade.php
+index 9b0df10..d9fed94 100644
+--- a/resources/views/pages/master-data-setup/masters-kind-cost.blade.php
++++ b/resources/views/pages/master-data-setup/masters-kind-cost.blade.php
+@@ -6,9 +6,11 @@
+ @section('page')
+     @include('partials.master-data-tabs')
+ 
+-    <section class="md-card md-toolbar">
+-        <button type="button" id="addCpmRate">Add CPM &amp; Working Hour</button>
+-    </section>
++    @can('master-data-setup.masters-kind-cost.create')
++        <section class="md-card md-toolbar">
++            <button type="button" id="addCpmRate">Add CPM &amp; Working Hour</button>
++        </section>
++    @endcan
+ 
+     <dialog id="cpmRateModal" class="md-dialog">
+         <div id="cpmRateFormBox">
+diff --git a/resources/views/pages/master-data-setup/masters-kind-defaults.blade.php b/resources/views/pages/master-data-setup/masters-kind-defaults.blade.php
+index 37ff4da..145b532 100644
+--- a/resources/views/pages/master-data-setup/masters-kind-defaults.blade.php
++++ b/resources/views/pages/master-data-setup/masters-kind-defaults.blade.php
+@@ -6,9 +6,11 @@
+ @section('page')
+     @include('partials.master-data-tabs')
+ 
+-    <section class="md-card md-toolbar">
+-        <button type="button" id="addProductionDefault">Add Production Defaults</button>
+-    </section>
++    @can('master-data-setup.masters-kind-defaults.create')
++        <section class="md-card md-toolbar">
++            <button type="button" id="addProductionDefault">Add Production Defaults</button>
++        </section>
++    @endcan
+ 
+     <dialog id="productionDefaultModal" class="md-dialog">
+         <div id="productionDefaultFormBox">
+diff --git a/resources/views/pages/master-data-setup/masters-kind-floor.blade.php b/resources/views/pages/master-data-setup/masters-kind-floor.blade.php
+index 913daa3..14d1d3b 100644
+--- a/resources/views/pages/master-data-setup/masters-kind-floor.blade.php
++++ b/resources/views/pages/master-data-setup/masters-kind-floor.blade.php
+@@ -6,9 +6,11 @@
+ @section('page')
+     @include('partials.master-data-tabs')
+ 
+-    <section class="md-card md-toolbar">
+-        <button type="button" id="addFloor">Add Floor</button>
+-    </section>
++    @can('master-data-setup.masters-kind-floor.create')
++        <section class="md-card md-toolbar">
++            <button type="button" id="addFloor">Add Floor</button>
++        </section>
++    @endcan
+ 
+     <dialog id="floorModal" class="md-dialog">
+         <div id="floorFormBox">
+diff --git a/resources/views/pages/master-data-setup/masters-kind-item.blade.php b/resources/views/pages/master-data-setup/masters-kind-item.blade.php
+index f93a046..d5d1cd0 100644
+--- a/resources/views/pages/master-data-setup/masters-kind-item.blade.php
++++ b/resources/views/pages/master-data-setup/masters-kind-item.blade.php
+@@ -6,9 +6,11 @@
+ @section('page')
+     @include('partials.master-data-tabs')
+ 
+-    <section class="md-card md-toolbar">
+-        <button type="button" id="addItem">Add Item</button>
+-    </section>
++    @can('master-data-setup.masters-kind-item.create')
++        <section class="md-card md-toolbar">
++            <button type="button" id="addItem">Add Item</button>
++        </section>
++    @endcan
+ 
+     <dialog id="itemModal" class="md-dialog">
+         <div id="itemFormBox">
+diff --git a/resources/views/pages/master-data-setup/masters-kind-line.blade.php b/resources/views/pages/master-data-setup/masters-kind-line.blade.php
+index e4ae023..0c49c54 100644
+--- a/resources/views/pages/master-data-setup/masters-kind-line.blade.php
++++ b/resources/views/pages/master-data-setup/masters-kind-line.blade.php
+@@ -6,9 +6,11 @@
+ @section('page')
+     @include('partials.master-data-tabs')
+ 
+-    <section class="md-card md-toolbar">
+-        <button type="button" id="addLine">Add Sewing Line</button>
+-    </section>
++    @can('master-data-setup.masters-kind-line.create')
++        <section class="md-card md-toolbar">
++            <button type="button" id="addLine">Add Sewing Line</button>
++        </section>
++    @endcan
+ 
+     <dialog id="lineModal" class="md-dialog">
+         <div id="lineFormBox">
+diff --git a/resources/views/pages/master-data-setup/masters-kind-merchandiser.blade.php b/resources/views/pages/master-data-setup/masters-kind-merchandiser.blade.php
+index 12a6ad1..b1a54a5 100644
+--- a/resources/views/pages/master-data-setup/masters-kind-merchandiser.blade.php
++++ b/resources/views/pages/master-data-setup/masters-kind-merchandiser.blade.php
+@@ -6,9 +6,11 @@
+ @section('page')
+     @include('partials.master-data-tabs')
+ 
+-    <section class="md-card md-toolbar">
+-        <button type="button" id="addMerchandiser">Add Merchandiser</button>
+-    </section>
++    @can('master-data-setup.masters-kind-merchandiser.create')
++        <section class="md-card md-toolbar">
++            <button type="button" id="addMerchandiser">Add Merchandiser</button>
++        </section>
++    @endcan
+ 
+     <dialog id="merchandiserModal" class="md-dialog">
+         <div id="merchandiserFormBox">
+diff --git a/resources/views/pages/master-data-setup/masters-kind-pm.blade.php b/resources/views/pages/master-data-setup/masters-kind-pm.blade.php
+index faa999f..0b7dffd 100644
+--- a/resources/views/pages/master-data-setup/masters-kind-pm.blade.php
++++ b/resources/views/pages/master-data-setup/masters-kind-pm.blade.php
+@@ -6,9 +6,11 @@
+ @section('page')
+     @include('partials.master-data-tabs')
+ 
+-    <section class="md-card md-toolbar">
+-        <button type="button" id="addPm">Add PM / Supervisor</button>
+-    </section>
++    @can('master-data-setup.masters-kind-pm.create')
++        <section class="md-card md-toolbar">
++            <button type="button" id="addPm">Add PM / Supervisor</button>
++        </section>
++    @endcan
+ 
+     <dialog id="pmModal" class="md-dialog">
+         <div id="pmFormBox">

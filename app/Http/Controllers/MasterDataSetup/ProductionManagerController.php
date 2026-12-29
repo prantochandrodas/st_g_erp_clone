@@ -5,12 +5,27 @@ namespace App\Http\Controllers\MasterDataSetup;
 use App\Http\Controllers\Controller;
 use App\Models\ProductionManager;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Yajra\DataTables\Facades\DataTables;
 
-class ProductionManagerController extends Controller
+class ProductionManagerController extends Controller implements HasMiddleware
 {
+    public static function middleware(): array
+    {
+        return [
+            'auth',
+            new Middleware('permission:master-data-setup.masters-kind-pm.view', only: ['index', 'getdata']),
+            new Middleware('permission:master-data-setup.masters-kind-pm.create', only: ['store']),
+            new Middleware('permission:master-data-setup.masters-kind-pm.edit', only: ['edit', 'update']),
+            new Middleware('permission:master-data-setup.masters-kind-pm.delete', only: ['distroy']),
+            new Middleware('permission:master-data-setup.masters-kind-pm.template', only: ['template']),
+            new Middleware('permission:master-data-setup.masters-kind-pm.import', only: ['import']),
+        ];
+    }
+
     public function index()
     {
         return view('pages.master-data-setup.masters-kind-pm');
@@ -21,14 +36,21 @@ class ProductionManagerController extends Controller
         if ($request->ajax()) {
             return DataTables::of(ProductionManager::query()->orderByDesc('id'))
                 ->addColumn('action', function ($row) {
-                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+                    $user = auth()->user();
+                    $buttons = '';
 
-                    $deleteBtn = '<form action="' . route('master-data-setup.masters-kind-pm.distroy', $row->id) . '" method="POST" class="in delete-form">
-                        ' . csrf_field() . method_field('DELETE') . '
-                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
-                    </form>';
+                    if ($user->can('master-data-setup.masters-kind-pm.edit')) {
+                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+                    }
 
-                    return $editBtn . $deleteBtn;
+                    if ($user->can('master-data-setup.masters-kind-pm.delete')) {
+                        $buttons .= '<form action="' . route('master-data-setup.masters-kind-pm.distroy', $row->id) . '" method="POST" class="in delete-form">'
+                            . csrf_field() . method_field('DELETE')
+                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
+                            . '</form>';
+                    }
+
+                    return $buttons;
                 })
                 ->rawColumns(['action'])
                 ->make(true);

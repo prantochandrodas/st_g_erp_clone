@@ -6,9 +6,11 @@
 @section('page')
     @include('partials.master-data-tabs')
 
-    <section class="md-card md-toolbar">
-        <button type="button" id="addFloor">Add Floor</button>
-    </section>
+    @can('master-data-setup.masters-kind-floor.create')
+        <section class="md-card md-toolbar">
+            <button type="button" id="addFloor">Add Floor</button>
+        </section>
+    @endcan
 
     <dialog id="floorModal" class="md-dialog">
         <div id="floorFormBox">

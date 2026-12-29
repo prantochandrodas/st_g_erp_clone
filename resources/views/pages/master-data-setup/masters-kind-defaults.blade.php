@@ -6,9 +6,11 @@
 @section('page')
     @include('partials.master-data-tabs')
 
-    <section class="md-card md-toolbar">
-        <button type="button" id="addProductionDefault">Add Production Defaults</button>
-    </section>
+    @can('master-data-setup.masters-kind-defaults.create')
+        <section class="md-card md-toolbar">
+            <button type="button" id="addProductionDefault">Add Production Defaults</button>
+        </section>
+    @endcan
 
     <dialog id="productionDefaultModal" class="md-dialog">
         <div id="productionDefaultFormBox">

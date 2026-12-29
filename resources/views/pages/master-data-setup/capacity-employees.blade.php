@@ -6,9 +6,11 @@
 @section('page')
     @include('partials.master-data-tabs')
 
-    <section class="md-card md-toolbar">
-        <button type="button" id="addEmployee">Add Employee</button>
-    </section>
+    @can('master-data-setup.capacity-employees.create')
+        <section class="md-card md-toolbar">
+            <button type="button" id="addEmployee">Add Employee</button>
+        </section>
+    @endcan
 
     <dialog id="employeeModal" class="md-dialog">
         <div id="employeeFormBox">

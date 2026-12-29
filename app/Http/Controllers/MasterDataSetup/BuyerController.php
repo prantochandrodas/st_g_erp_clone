@@ -5,12 +5,28 @@ namespace App\Http\Controllers\MasterDataSetup;
 use App\Http\Controllers\Controller;
 use App\Models\Buyer;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Yajra\DataTables\Facades\DataTables;
 
-class BuyerController extends Controller
+class BuyerController extends Controller implements HasMiddleware
 {
+    public static function middleware(): array
+    {
+        return [
+            'auth',
+            new Middleware('permission:master-data-setup.masters-kind-buyer.view', only: ['index', 'getdata']),
+            new Middleware('permission:master-data-setup.masters-kind-buyer.create', only: ['store']),
+            new Middleware('permission:master-data-setup.masters-kind-buyer.edit', only: ['edit', 'update']),
+            new Middleware('permission:master-data-setup.masters-kind-buyer.status', only: ['statusUpdate']),
+            new Middleware('permission:master-data-setup.masters-kind-buyer.delete', only: ['distroy']),
+            new Middleware('permission:master-data-setup.masters-kind-buyer.template', only: ['template']),
+            new Middleware('permission:master-data-setup.masters-kind-buyer.import', only: ['import']),
+        ];
+    }
+
     public function index()
     {
         return view('pages.master-data-setup.masters-kind-buyer');
@@ -24,17 +40,26 @@ class BuyerController extends Controller
                     return $row->is_active ? 'Yes' : 'No';
                 })
                 ->addColumn('action', function ($row) {
-                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+                    $user = auth()->user();
+                    $buttons = '';
 
-                    $statusBtn = '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
-                        . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
+                    if ($user->can('master-data-setup.masters-kind-buyer.edit')) {
+                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+                    }
 
-                    $deleteBtn = '<form action="' . route('master-data-setup.masters-kind-buyer.distroy', $row->id) . '" method="POST" class="in delete-form">
-                        ' . csrf_field() . method_field('DELETE') . '
-                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
-                    </form>';
+                    if ($user->can('master-data-setup.masters-kind-buyer.status')) {
+                        $buttons .= '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
+                            . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
+                    }
 
-                    return $editBtn . $statusBtn . $deleteBtn;
+                    if ($user->can('master-data-setup.masters-kind-buyer.delete')) {
+                        $buttons .= '<form action="' . route('master-data-setup.masters-kind-buyer.distroy', $row->id) . '" method="POST" class="in delete-form">'
+                            . csrf_field() . method_field('DELETE')
+                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
+                            . '</form>';
+                    }
+
+                    return $buttons;
                 })
                 ->rawColumns(['action'])
                 ->make(true);

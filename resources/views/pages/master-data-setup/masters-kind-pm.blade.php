@@ -6,9 +6,11 @@
 @section('page')
     @include('partials.master-data-tabs')
 
-    <section class="md-card md-toolbar">
-        <button type="button" id="addPm">Add PM / Supervisor</button>
-    </section>
+    @can('master-data-setup.masters-kind-pm.create')
+        <section class="md-card md-toolbar">
+            <button type="button" id="addPm">Add PM / Supervisor</button>
+        </section>
+    @endcan
 
     <dialog id="pmModal" class="md-dialog">
         <div id="pmFormBox">

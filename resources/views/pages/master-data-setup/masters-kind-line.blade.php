@@ -6,9 +6,11 @@
 @section('page')
     @include('partials.master-data-tabs')
 
-    <section class="md-card md-toolbar">
-        <button type="button" id="addLine">Add Sewing Line</button>
-    </section>
+    @can('master-data-setup.masters-kind-line.create')
+        <section class="md-card md-toolbar">
+            <button type="button" id="addLine">Add Sewing Line</button>
+        </section>
+    @endcan
 
     <dialog id="lineModal" class="md-dialog">
         <div id="lineFormBox">
