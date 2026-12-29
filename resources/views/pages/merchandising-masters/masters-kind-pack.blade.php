@@ -92,12 +92,29 @@
                 serverSide: true,
                 pageLength: 20,
                 ajax: '{{ route('merchandising-masters.masters-kind-pack.getdata') }}',
-                columns: [
-                    { data: 'id', name: 'id' },
-                    { data: 'no', name: 'no' },
-                    { data: 'name', name: 'name' },
-                    { data: 'is_active', name: 'is_active', searchable: false },
-                    { data: 'action', name: 'action', orderable: false, searchable: false }
+                columns: [{
+                        data: 'id',
+                        name: 'id'
+                    },
+                    {
+                        data: 'no',
+                        name: 'no'
+                    },
+                    {
+                        data: 'name',
+                        name: 'name'
+                    },
+                    {
+                        data: 'is_active',
+                        name: 'is_active',
+                        searchable: false
+                    },
+                    {
+                        data: 'action',
+                        name: 'action',
+                        orderable: false,
+                        searchable: false
+                    }
                 ]
             });
 
@@ -185,7 +202,8 @@
                     dataType: 'json',
                     success: function(response) {
                         var row = response.data;
-                        form.setAttribute('action', updateUrlTemplate.replace('__ID__', row.id));
+                        form.setAttribute('action', updateUrlTemplate.replace('__ID__', row
+                        .id));
                         $('#formMethod').val('PUT');
                         $('#field_no').val(row.no || '');
                         $('#field_name').val(row.name || '');
@@ -205,7 +223,9 @@
                 $.ajax({
                     url: statusUrlTemplate.replace('__ID__', id),
                     type: 'PUT',
-                    data: { _token: token },
+                    data: {
+                        _token: token
+                    },
                     dataType: 'json',
                     success: function(response) {
                         table.ajax.reload(null, false);
