@@ -19,7 +19,7 @@ class EmployeeController extends Controller
     public function getdata(Request $request)
     {
         if ($request->ajax()) {
-            return DataTables::of(Employee::query())
+            return DataTables::of(Employee::query()->orderByDesc('id'))
                 ->addColumn('action', function ($row) {
                     $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
 

@@ -123,11 +123,8 @@
                 $('#cpmRateFormBox').html(html);
                 modal.showModal();
 
-                // app.js er Today button modal er HTML bodlale kaj kore na, tai abar boshano hocche
-                $('#cpmRateFormBox input[type="date"]').each(function() {
-                    $(this).next('.today-btn').remove();
-                    $(this).after('<button type="button" class="today-btn">Today</button>');
-                });
+                // app.js je Today button boshay seta modal e dorkar nai
+                $('#cpmRateFormBox .today-btn').remove();
 
                 // dropdown modal er bhitorei rakhte hobe, noyto modal er pichone chole jay
                 $('#cpmRateFormBox select').select2({
@@ -143,12 +140,6 @@
             // label er default click select2 theke focus kere ney
             $('#cpmRateModal').on('click', 'label .select2', function(e) {
                 e.preventDefault();
-            });
-
-            $('#cpmRateModal').on('click', '.today-btn', function() {
-                var now = new Date();
-                now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-                $(this).prev('input[type="date"]').val(now.toISOString().slice(0, 10));
             });
 
             // field er je kono jaygay click korlei calendar khulbe

@@ -63,19 +63,71 @@
                 serverSide: true,
                 pageLength: 20,
                 ajax: '{{ route('master-data-setup.capacity-employees.getdata') }}',
-                columns: [
-                    { data: 'id', name: 'id' },
-                    { data: 'employee_id', name: 'employee_id', defaultContent: '' },
-                    { data: 'name', name: 'name', defaultContent: '' },
-                    { data: 'designation', name: 'designation', defaultContent: '' },
-                    { data: 'grade', name: 'grade', defaultContent: '' },
-                    { data: 'section', name: 'section', defaultContent: '' },
-                    { data: 'floor', name: 'floor', defaultContent: '' },
-                    { data: 'line', name: 'line', defaultContent: '' },
-                    { data: 'join_date', name: 'join_date', defaultContent: '' },
-                    { data: 'phone', name: 'phone', defaultContent: '' },
-                    { data: 'status', name: 'status', defaultContent: '' },
-                    { data: 'action', name: 'action', orderable: false, searchable: false }
+                columns: [{
+                        data: null,
+                        name: 'id',
+                        render: function(data, type, row, meta) {
+                            return meta.row + meta.settings._iDisplayStart + 1;
+                        },
+                        orderable: false,
+                        searchable: false
+                    },
+                    {
+                        data: 'employee_id',
+                        name: 'employee_id',
+                        defaultContent: ''
+                    },
+                    {
+                        data: 'name',
+                        name: 'name',
+                        defaultContent: ''
+                    },
+                    {
+                        data: 'designation',
+                        name: 'designation',
+                        defaultContent: ''
+                    },
+                    {
+                        data: 'grade',
+                        name: 'grade',
+                        defaultContent: ''
+                    },
+                    {
+                        data: 'section',
+                        name: 'section',
+                        defaultContent: ''
+                    },
+                    {
+                        data: 'floor',
+                        name: 'floor',
+                        defaultContent: ''
+                    },
+                    {
+                        data: 'line',
+                        name: 'line',
+                        defaultContent: ''
+                    },
+                    {
+                        data: 'join_date',
+                        name: 'join_date',
+                        defaultContent: ''
+                    },
+                    {
+                        data: 'phone',
+                        name: 'phone',
+                        defaultContent: ''
+                    },
+                    {
+                        data: 'status',
+                        name: 'status',
+                        defaultContent: ''
+                    },
+                    {
+                        data: 'action',
+                        name: 'action',
+                        orderable: false,
+                        searchable: false
+                    }
                 ]
             });
 
@@ -106,11 +158,8 @@
                 $('#employeeFormBox').html(html);
                 modal.showModal();
 
-                // app.js er Today button modal er HTML bodlale kaj kore na, tai abar boshano hocche
-                $('#employeeFormBox input[type="date"]').each(function() {
-                    $(this).next('.today-btn').remove();
-                    $(this).after('<button type="button" class="today-btn">Today</button>');
-                });
+                // app.js je Today button boshay seta modal e dorkar nai
+                $('#employeeFormBox .today-btn').remove();
 
                 // dropdown modal er bhitorei rakhte hobe, noyto modal er pichone chole jay
                 $('#employeeFormBox select').select2({
@@ -126,12 +175,6 @@
             // label er default click select2 theke focus kere ney
             $('#employeeModal').on('click', 'label .select2', function(e) {
                 e.preventDefault();
-            });
-
-            $('#employeeModal').on('click', '.today-btn', function() {
-                var now = new Date();
-                now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-                $(this).prev('input[type="date"]').val(now.toISOString().slice(0, 10));
             });
 
             // field er je kono jaygay click korlei calendar khulbe

@@ -54,10 +54,25 @@
                 serverSide: true,
                 pageLength: 20,
                 ajax: '{{ route('master-data-setup.masters-kind-defaults.getdata') }}',
-                columns: [
-                    { data: 'id', name: 'id' },
-                    { data: 'cut_percent', name: 'cut_percent', defaultContent: '' },
-                    { data: 'action', name: 'action', orderable: false, searchable: false }
+                columns: [{
+                        data: null,
+                        name: 'id',
+                        render: function(data, type, row, meta) {
+                            return meta.row + meta.settings._iDisplayStart + 1;
+                        },
+                        orderable: false,
+                        searchable: false
+                    }, {
+                        data: 'cut_percent',
+                        name: 'cut_percent',
+                        defaultContent: ''
+                    },
+                    {
+                        data: 'action',
+                        name: 'action',
+                        orderable: false,
+                        searchable: false
+                    }
                 ]
             });
 
