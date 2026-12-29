@@ -1,0 +1,89 @@
+diff --git a/bootstrap/app.php b/bootstrap/app.php
+index cb954da..8960cc0 100644
+--- a/bootstrap/app.php
++++ b/bootstrap/app.php
+@@ -5,6 +5,7 @@
+ use Illuminate\Foundation\Configuration\Exceptions;
+ use Illuminate\Foundation\Configuration\Middleware;
+ use Illuminate\Http\Request;
++use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+ use Spatie\Permission\Middleware\PermissionMiddleware;
+ use Spatie\Permission\Middleware\RoleMiddleware;
+ use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
+@@ -28,4 +29,30 @@
+         $exceptions->shouldRenderJsonWhen(
+             fn (Request $request) => $request->is('api', 'api/*') || $request->expectsJson(),
+         );
++
++        // Permission na thakle 403 page-er bodole dashboard-e niye SweetAlert dekhabe
++        $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
++            $user = $request->user();
++
++            if ($e->getStatusCode() !== 403 || ! $user || $request->is('api', 'api/*')) {
++                return null;
++            }
++
++            // Dashboard-er permission na thakle user-er prothom accessible page
++            $url = $user->canMenu('Dashboard/dashboard') ? '/Dashboard/dashboard' : $user->homeUrl();
++
++            // Jaoar moto page na thakle (ba same page hole, loop eraate) default 403
++            if ($url === null || ($request->isMethod('GET') && '/'.$request->path() === $url)) {
++                return null;
++            }
++
++            $message = 'You do not have permission.';
++            $request->session()->flash('permission_error', $message);
++
++            if ($request->expectsJson()) {
++                return response()->json(['success' => false, 'message' => $message, 'redirect' => $url], 403);
++            }
++
++            return redirect($url);
++        });
+     })->create();
+diff --git a/resources/views/layouts/app.blade.php b/resources/views/layouts/app.blade.php
+index 3a09e93..5381432 100644
+--- a/resources/views/layouts/app.blade.php
++++ b/resources/views/layouts/app.blade.php
+@@ -130,11 +130,22 @@ class="fa-solid fa-print"></i><span>Print</span></button><button class="st-btn"
+                 var data = await res.json().catch(function() {
+                     return {};
+                 });
++                if (res.status === 403 && data.redirect) window.location.href = data.redirect;
+                 if (!res.ok) throw new Error(data.message || 'Request failed (' + res.status + ')');
+                 return data;
+             };
+         })();
++
++        // AJAX request-e permission na thakle dashboard-e niye jabe
++        if (window.jQuery) {
++            jQuery(document).ajaxError(function(event, xhr) {
++                if (xhr.status === 403 && xhr.responseJSON && xhr.responseJSON.redirect) {
++                    window.location.href = xhr.responseJSON.redirect;
++                }
++            });
++        }
+     </script>
++    @include('partials.permission-alert')
+ </body>
+ 
+ </html>
+diff --git a/resources/views/partials/permission-alert.blade.php b/resources/views/partials/permission-alert.blade.php
+new file mode 100644
+index 0000000..0223827
+--- /dev/null
++++ b/resources/views/partials/permission-alert.blade.php
+@@ -0,0 +1,13 @@
++@if (session('permission_error'))
++    @if (! $__env->hasSection('page'))
++        {{-- Dashboard-er moto page-e SweetAlert age theke load hoy na --}}
++        <script src="{{ asset('assets/js/sweetalert2.all.min.js') }}"></script>
++    @endif
++    <script>
++        Swal.fire({
++            icon: 'error',
++            title: 'Access Denied',
++            text: @json(session('permission_error'))
++        });
++    </script>
++@endif
