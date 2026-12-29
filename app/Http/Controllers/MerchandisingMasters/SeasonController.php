@@ -21,7 +21,7 @@ class SeasonController extends Controller
         if ($request->ajax()) {
             $pbuyers = DB::table('pbuyers')->pluck('name', 'id');
 
-            return DataTables::of(Season::query())
+            return DataTables::of(Season::query()->orderByDesc('id'))
                 ->editColumn('pbuyer_id', function ($row) use ($pbuyers) {
                     return $pbuyers[$row->pbuyer_id] ?? '—';
                 })

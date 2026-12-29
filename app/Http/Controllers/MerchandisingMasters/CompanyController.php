@@ -19,7 +19,7 @@ class CompanyController extends Controller
     public function getdata(Request $request)
     {
         if ($request->ajax()) {
-            return DataTables::of(Company::query())
+            return DataTables::of(Company::query()->orderByDesc('id'))
                 ->editColumn('is_active', function ($row) {
                     return $row->is_active ? 'Yes' : 'No';
                 })

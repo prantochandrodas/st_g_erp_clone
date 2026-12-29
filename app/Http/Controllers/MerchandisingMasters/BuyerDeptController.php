@@ -22,7 +22,7 @@ class BuyerDeptController extends Controller
             $pbuyers = DB::table('pbuyers')->pluck('name', 'id');
             $accHolders = DB::table('acc_holders')->pluck('name', 'id');
 
-            return DataTables::of(BuyerDept::query())
+            return DataTables::of(BuyerDept::query()->orderByDesc('id'))
                 ->editColumn('pbuyer_id', function ($row) use ($pbuyers) {
                     return $pbuyers[$row->pbuyer_id] ?? '—';
                 })

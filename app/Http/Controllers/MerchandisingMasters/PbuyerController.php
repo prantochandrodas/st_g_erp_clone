@@ -22,7 +22,7 @@ class PbuyerController extends Controller
     {
         if ($request->ajax()) {
 
-            return DataTables::of(Pbuyer::query())
+            return DataTables::of(Pbuyer::query()->orderByDesc('id'))
                 ->editColumn('is_active', function ($row) {
                     return $row->is_active ? 'Yes' : 'No';
                 })

@@ -20,7 +20,7 @@ class GmtItemController extends Controller
     {
         if ($request->ajax()) {
 
-            return DataTables::of(GmtItem::query())
+            return DataTables::of(GmtItem::query()->orderByDesc('id'))
                 ->editColumn('is_active', function ($row) {
                     return $row->is_active ? 'Yes' : 'No';
                 })

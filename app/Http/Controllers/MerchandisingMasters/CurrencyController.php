@@ -31,7 +31,7 @@ class CurrencyController extends Controller
 
         $canEdit = auth()->user()->canScreen(screen_for('Merchandising-Masters/masters-kind-currency'), 'edit');
 
-        return DataTables::of(Currency::query())
+        return DataTables::of(Currency::query()->orderByDesc('id'))
             ->editColumn('is_active', function (Currency $row): string {
                 return $row->is_active ? 'Yes' : 'No';
             })

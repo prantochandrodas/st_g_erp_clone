@@ -31,7 +31,7 @@ class UomController extends Controller
 
         $canEdit = auth()->user()->canScreen(screen_for('Merchandising-Masters/masters-kind-uom'), 'edit');
 
-        return DataTables::of(Uom::query())
+        return DataTables::of(Uom::query()->orderByDesc('id'))
             ->editColumn('is_active', function (Uom $row): string {
                 return $row->is_active ? 'Yes' : 'No';
             })

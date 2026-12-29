@@ -31,7 +31,7 @@ class OrderTypeController extends Controller
 
         $canEdit = auth()->user()->canScreen(screen_for('Merchandising-Masters/masters-kind-ordertype'), 'edit');
 
-        return DataTables::of(OrderType::query())
+        return DataTables::of(OrderType::query()->orderByDesc('id'))
             ->editColumn('is_active', function (OrderType $row): string {
                 return $row->is_active ? 'Yes' : 'No';
             })

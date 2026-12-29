@@ -20,7 +20,7 @@ class PayTermController extends Controller
     {
         if ($request->ajax()) {
 
-            return DataTables::of(PayTerm::query())
+            return DataTables::of(PayTerm::query()->orderByDesc('id'))
                 ->editColumn('is_active', function ($row) {
                     return $row->is_active ? 'Yes' : 'No';
                 })

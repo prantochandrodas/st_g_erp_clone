@@ -31,7 +31,7 @@ class PackTypeController extends Controller
 
         $canEdit = auth()->user()->canScreen(screen_for('Merchandising-Masters/masters-kind-pack'), 'edit');
 
-        return DataTables::of(PackType::query())
+        return DataTables::of(PackType::query()->orderByDesc('id'))
             ->editColumn('is_active', function (PackType $row): string {
                 return $row->is_active ? 'Yes' : 'No';
             })

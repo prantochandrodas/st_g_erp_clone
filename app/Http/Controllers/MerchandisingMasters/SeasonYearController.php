@@ -20,7 +20,7 @@ class SeasonYearController extends Controller
     {
         if ($request->ajax()) {
 
-            return DataTables::of(SeasonYear::query())
+            return DataTables::of(SeasonYear::query()->orderByDesc('id'))
                 ->editColumn('is_active', function ($row) {
                     return $row->is_active ? 'Yes' : 'No';
                 })

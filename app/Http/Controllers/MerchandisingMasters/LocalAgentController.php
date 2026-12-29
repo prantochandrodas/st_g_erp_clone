@@ -31,7 +31,7 @@ class LocalAgentController extends Controller
 
         $canEdit = auth()->user()->canScreen(screen_for('Merchandising-Masters/masters-kind-localagent'), 'edit');
 
-        return DataTables::of(LocalAgent::query())
+        return DataTables::of(LocalAgent::query()->orderByDesc('id'))
             ->editColumn('is_active', function (LocalAgent $row): string {
                 return $row->is_active ? 'Yes' : 'No';
             })

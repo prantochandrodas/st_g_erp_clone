@@ -20,7 +20,7 @@ class AccHolderController extends Controller
     {
         if ($request->ajax()) {
 
-            return DataTables::of(AccHolder::query())
+            return DataTables::of(AccHolder::query()->orderByDesc('id'))
                 ->editColumn('is_active', function ($row) {
                     return $row->is_active ? 'Yes' : 'No';
                 })
