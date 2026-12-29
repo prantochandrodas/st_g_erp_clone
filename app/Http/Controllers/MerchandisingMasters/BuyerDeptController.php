@@ -14,8 +14,6 @@ use Yajra\DataTables\Facades\DataTables;
 
 class BuyerDeptController extends Controller implements HasMiddleware
 {
-    private const MENU_URL = 'Merchandising-Masters/masters-kind-buyerdept';
-
     public static function middleware(): array
     {
         return [
@@ -40,11 +38,6 @@ class BuyerDeptController extends Controller implements HasMiddleware
         if ($request->ajax()) {
             $pbuyers = DB::table('pbuyers')->pluck('name', 'id');
             $accHolders = DB::table('acc_holders')->pluck('name', 'id');
-            $permissions = $this->permissions();
-            $canEdit = $permissions['canEdit'];
-            $canStatus = $permissions['canStatus'];
-            $canDelete = $permissions['canDelete'];
-
             return DataTables::of(BuyerDept::query()->orderByDesc('id'))
                 ->editColumn('pbuyer_id', function ($row) use ($pbuyers) {
                     return $pbuyers[$row->pbuyer_id] ?? '—';
@@ -55,19 +48,20 @@ class BuyerDeptController extends Controller implements HasMiddleware
                 ->editColumn('is_active', function ($row) {
                     return $row->is_active ? 'Yes' : 'No';
                 })
-                ->addColumn('action', function ($row) use ($canEdit, $canStatus, $canDelete) {
+                ->addColumn('action', function ($row) {
+                    $user = auth()->user();
                     $buttons = '';
 
-                    if ($canEdit) {
+                    if ($user->can('merchandising-masters.masters-kind-buyerdept.edit')) {
                         $buttons .= '<button type="button" class="edit" data-id="'.$row->id.'">Edit</button> ';
                     }
 
-                    if ($canStatus) {
+                    if ($user->can('merchandising-masters.masters-kind-buyerdept.status')) {
                         $buttons .= '<button type="button" class="status-toggle" data-id="'.$row->id.'">'
                             .($row->is_active ? 'Deactivate' : 'Activate').'</button> ';
                     }
 
-                    if ($canDelete) {
+                    if ($user->can('merchandising-masters.masters-kind-buyerdept.delete')) {
                         $buttons .= '<form action="'.route('merchandising-masters.masters-kind-buyerdept.distroy', $row->id).'" method="POST" class="in delete-form">
                         '.csrf_field().method_field('DELETE').'
                         <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
@@ -257,25 +251,6 @@ class BuyerDeptController extends Controller implements HasMiddleware
         return [
             'pbuyers' => DB::table('pbuyers')->orderBy('name')->pluck('name', 'id'),
             'accHolders' => DB::table('acc_holders')->orderBy('name')->pluck('name', 'id'),
-        ];
-    }
-
-    /**
-     * Resolve granular Spatie permissions for this controller.
-     *
-     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
-     */
-    private function permissions(): array
-    {
-        $user = auth()->user();
-
-        return [
-            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
-            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
-            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
-            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
-            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
-            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
         ];
     }
 }

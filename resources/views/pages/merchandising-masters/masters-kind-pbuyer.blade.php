@@ -12,13 +12,11 @@
         </section>
     @endcan
 
-    @canany(['merchandising-masters.masters-kind-pbuyer.create', 'merchandising-masters.masters-kind-pbuyer.edit'])
-        <dialog id="pbuyerModal" class="md-dialog">
-            <div id="pbuyerFormBox">
-                @include('pages.merchandising-masters.pbuyer-form', ['edit' => null])
-            </div>
-        </dialog>
-    @endcanany
+    <dialog id="pbuyerModal" class="md-dialog">
+        <div id="pbuyerFormBox">
+            @include('pages.merchandising-masters.pbuyer-form', ['edit' => null])
+        </div>
+    </dialog>
 
     {{-- Download template ar Import CSV apatoto bondho
     <section class="md-card">

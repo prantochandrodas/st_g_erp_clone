@@ -20,8 +20,6 @@ use Yajra\DataTables\Facades\DataTables;
 
 class PackTypeController extends Controller implements HasMiddleware
 {
-    private const MENU_URL = 'Merchandising-Masters/masters-kind-pack';
-
     public static function middleware(): array
     {
         return [
@@ -47,28 +45,24 @@ class PackTypeController extends Controller implements HasMiddleware
             abort(404);
         }
 
-        $permissions = $this->permissions();
-        $canEdit = $permissions['canEdit'];
-        $canStatus = $permissions['canStatus'];
-        $canDelete = $permissions['canDelete'];
-
         return DataTables::of(PackType::query()->orderByDesc('id'))
             ->editColumn('is_active', function (PackType $row): string {
                 return $row->is_active ? 'Yes' : 'No';
             })
-            ->addColumn('action', function (PackType $row) use ($canEdit, $canStatus, $canDelete): string {
+            ->addColumn('action', function (PackType $row): string {
+                $user = auth()->user();
                 $buttons = '';
 
-                if ($canEdit) {
+                if ($user->can('merchandising-masters.masters-kind-pack.edit')) {
                     $buttons .= '<button type="button" class="edit" data-id="'.$row->id.'">Edit</button> ';
                 }
 
-                if ($canStatus) {
+                if ($user->can('merchandising-masters.masters-kind-pack.status')) {
                     $buttons .= '<button type="button" class="status-toggle" data-id="'.$row->id.'">'
                     .($row->is_active ? 'Deactivate' : 'Activate').'</button> ';
                 }
 
-                if ($canDelete) {
+                if ($user->can('merchandising-masters.masters-kind-pack.delete')) {
                     $buttons .= '<form action="'.route('merchandising-masters.masters-kind-pack.destroy', $row->id).'" method="POST" class="in delete-form">'
                     .csrf_field().method_field('DELETE')
                     .'<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
@@ -213,24 +207,5 @@ class PackTypeController extends Controller implements HasMiddleware
         fclose($handle);
 
         return back()->with('ok', 'Imported.');
-    }
-
-    /**
-     * Resolve granular Spatie permissions for this controller.
-     *
-     * @return array{canCreate: bool, canEdit: bool, canStatus: bool, canDelete: bool, canTemplate: bool, canImport: bool}
-     */
-    private function permissions(): array
-    {
-        $user = auth()->user();
-
-        return [
-            'canCreate' => $user->canMenu(self::MENU_URL, 'create'),
-            'canEdit' => $user->canMenu(self::MENU_URL, 'edit'),
-            'canStatus' => $user->canMenu(self::MENU_URL, 'status'),
-            'canDelete' => $user->canMenu(self::MENU_URL, 'delete'),
-            'canTemplate' => $user->canMenu(self::MENU_URL, 'template'),
-            'canImport' => $user->canMenu(self::MENU_URL, 'import'),
-        ];
     }
 }

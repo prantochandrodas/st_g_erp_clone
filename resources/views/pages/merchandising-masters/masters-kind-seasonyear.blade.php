@@ -12,13 +12,11 @@
         </section>
     @endcan
 
-    @canany(['merchandising-masters.masters-kind-seasonyear.create', 'merchandising-masters.masters-kind-seasonyear.edit'])
-        <dialog id="seasonYearModal" class="md-dialog">
-            <div id="seasonYearFormBox">
-                @include('pages.merchandising-masters.seasonyear-form', ['edit' => null])
-            </div>
-        </dialog>
-    @endcanany
+    <dialog id="seasonYearModal" class="md-dialog">
+        <div id="seasonYearFormBox">
+            @include('pages.merchandising-masters.seasonyear-form', ['edit' => null])
+        </div>
+    </dialog>
 
     {{-- Download template ar Import CSV apatoto bondho
     <section class="md-card">

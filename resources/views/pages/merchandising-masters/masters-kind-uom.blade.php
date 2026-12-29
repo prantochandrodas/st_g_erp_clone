@@ -12,42 +12,40 @@
         </section>
     @endcan
 
-    @canany(['merchandising-masters.masters-kind-uom.create', 'merchandising-masters.masters-kind-uom.edit'])
-        <dialog class="md-dialog" id="uomModal" aria-labelledby="uomModalTitle">
-            <div class="md-dialog-head">
-                <h5 id="uomModalTitle">Add UOM</h5>
-                <button type="button" class="close-modal" aria-label="Close">&times;</button>
+    <dialog class="md-dialog" id="uomModal" aria-labelledby="uomModalTitle">
+        <div class="md-dialog-head">
+            <h5 id="uomModalTitle">Add UOM</h5>
+            <button type="button" class="close-modal" aria-label="Close">&times;</button>
+        </div>
+
+        <form id="uomForm" method="post" class="md-form"
+            action="{{ route('merchandising-masters.masters-kind-uom.store') }}">
+            @csrf
+            <input type="hidden" name="_method" id="formMethod" value="POST">
+
+            <label>UOM No *
+                <input type="text" name="no" id="field_no" required>
+            </label>
+
+            <label>Unit *
+                <input type="text" name="name" id="field_name" required>
+            </label>
+
+            <label>Active
+                <select name="is_active" id="field_is_active">
+                    <option value="1">Yes</option>
+                    <option value="0">No</option>
+                </select>
+            </label>
+
+            <p id="formMsg" role="alert" class="md-form-error" hidden></p>
+
+            <div class="md-form-actions">
+                <button type="submit" id="submitBtn" data-no-busy="1">Add</button>
+                <button type="button" class="close-modal md-cancel">Cancel</button>
             </div>
-
-            <form id="uomForm" method="post" class="md-form"
-                action="{{ route('merchandising-masters.masters-kind-uom.store') }}">
-                @csrf
-                <input type="hidden" name="_method" id="formMethod" value="POST">
-
-                <label>UOM No *
-                    <input type="text" name="no" id="field_no" required>
-                </label>
-
-                <label>Unit *
-                    <input type="text" name="name" id="field_name" required>
-                </label>
-
-                <label>Active
-                    <select name="is_active" id="field_is_active">
-                        <option value="1">Yes</option>
-                        <option value="0">No</option>
-                    </select>
-                </label>
-
-                <p id="formMsg" role="alert" class="md-form-error" hidden></p>
-
-                <div class="md-form-actions">
-                    <button type="submit" id="submitBtn" data-no-busy="1">Add</button>
-                    <button type="button" class="close-modal md-cancel">Cancel</button>
-                </div>
-            </form>
-        </dialog>
-    @endcanany
+        </form>
+    </dialog>
 
     @canany(['merchandising-masters.masters-kind-uom.template', 'merchandising-masters.masters-kind-uom.import'])
         <section class="md-card">

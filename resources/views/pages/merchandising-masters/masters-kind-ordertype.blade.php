@@ -12,42 +12,40 @@
         </section>
     @endcan
 
-    @canany(['merchandising-masters.masters-kind-ordertype.create', 'merchandising-masters.masters-kind-ordertype.edit'])
-        <dialog class="md-dialog" id="orderTypeModal" aria-labelledby="orderTypeModalTitle">
-            <div class="md-dialog-head">
-                <h5 id="orderTypeModalTitle">Add Order Type</h5>
-                <button type="button" class="close-modal" aria-label="Close">&times;</button>
+    <dialog class="md-dialog" id="orderTypeModal" aria-labelledby="orderTypeModalTitle">
+        <div class="md-dialog-head">
+            <h5 id="orderTypeModalTitle">Add Order Type</h5>
+            <button type="button" class="close-modal" aria-label="Close">&times;</button>
+        </div>
+
+        <form id="orderTypeForm" method="post" class="md-form"
+            action="{{ route('merchandising-masters.masters-kind-ordertype.store') }}">
+            @csrf
+            <input type="hidden" name="_method" id="formMethod" value="POST">
+
+            <label>Type No *
+                <input type="text" name="no" id="field_no" required>
+            </label>
+
+            <label>Order Type *
+                <input type="text" name="name" id="field_name" required>
+            </label>
+
+            <label>Active
+                <select name="is_active" id="field_is_active">
+                    <option value="1">Yes</option>
+                    <option value="0">No</option>
+                </select>
+            </label>
+
+            <p id="formMsg" role="alert" class="md-form-error" hidden></p>
+
+            <div class="md-form-actions">
+                <button type="submit" id="submitBtn" data-no-busy="1">Add</button>
+                <button type="button" class="close-modal md-cancel">Cancel</button>
             </div>
-
-            <form id="orderTypeForm" method="post" class="md-form"
-                action="{{ route('merchandising-masters.masters-kind-ordertype.store') }}">
-                @csrf
-                <input type="hidden" name="_method" id="formMethod" value="POST">
-
-                <label>Type No *
-                    <input type="text" name="no" id="field_no" required>
-                </label>
-
-                <label>Order Type *
-                    <input type="text" name="name" id="field_name" required>
-                </label>
-
-                <label>Active
-                    <select name="is_active" id="field_is_active">
-                        <option value="1">Yes</option>
-                        <option value="0">No</option>
-                    </select>
-                </label>
-
-                <p id="formMsg" role="alert" class="md-form-error" hidden></p>
-
-                <div class="md-form-actions">
-                    <button type="submit" id="submitBtn" data-no-busy="1">Add</button>
-                    <button type="button" class="close-modal md-cancel">Cancel</button>
-                </div>
-            </form>
-        </dialog>
-    @endcanany
+        </form>
+    </dialog>
 
     @canany(['merchandising-masters.masters-kind-ordertype.template', 'merchandising-masters.masters-kind-ordertype.import'])
         <section class="md-card">

@@ -12,13 +12,11 @@
         </section>
     @endcan
 
-    @canany(['merchandising-masters.masters-kind-washprocess.create', 'merchandising-masters.masters-kind-washprocess.edit'])
-        <dialog id="washProcessModal" class="md-dialog">
-            <div id="washProcessFormBox">
-                @include('pages.merchandising-masters.washprocess-form', ['edit' => null])
-            </div>
-        </dialog>
-    @endcanany
+    <dialog id="washProcessModal" class="md-dialog">
+        <div id="washProcessFormBox">
+            @include('pages.merchandising-masters.washprocess-form', ['edit' => null])
+        </div>
+    </dialog>
 
     {{-- Download template ar Import CSV apatoto bondho
     <section class="md-card">

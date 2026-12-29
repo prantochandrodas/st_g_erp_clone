@@ -12,13 +12,11 @@
         </section>
     @endcan
 
-    @canany(['merchandising-masters.masters-kind-accholder.create', 'merchandising-masters.masters-kind-accholder.edit'])
-        <dialog id="accHolderModal" class="md-dialog">
-            <div id="accHolderFormBox">
-                @include('pages.merchandising-masters.accholder-form', ['edit' => null])
-            </div>
-        </dialog>
-    @endcanany
+    <dialog id="accHolderModal" class="md-dialog">
+        <div id="accHolderFormBox">
+            @include('pages.merchandising-masters.accholder-form', ['edit' => null])
+        </div>
+    </dialog>
 
     {{-- Download template ar Import CSV apatoto bondho
     <section class="md-card">

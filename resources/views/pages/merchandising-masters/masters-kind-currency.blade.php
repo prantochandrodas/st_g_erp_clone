@@ -12,50 +12,48 @@
         </section>
     @endcan
 
-    @canany(['merchandising-masters.masters-kind-currency.create', 'merchandising-masters.masters-kind-currency.edit'])
-        <dialog class="md-dialog" id="currencyModal" aria-labelledby="currencyModalTitle">
-            <div class="md-dialog-head">
-                <h5 id="currencyModalTitle">Add Currency</h5>
-                <button type="button" class="close-modal" aria-label="Close">&times;</button>
+    <dialog class="md-dialog" id="currencyModal" aria-labelledby="currencyModalTitle">
+        <div class="md-dialog-head">
+            <h5 id="currencyModalTitle">Add Currency</h5>
+            <button type="button" class="close-modal" aria-label="Close">&times;</button>
+        </div>
+
+        <form id="currencyForm" method="post" class="md-form"
+            action="{{ route('merchandising-masters.masters-kind-currency.store') }}">
+            @csrf
+            <input type="hidden" name="_method" id="formMethod" value="POST">
+
+            <label>Currency No *
+                <input type="text" name="no" id="field_no" required>
+            </label>
+
+            <label>Currency *
+                <input type="text" name="name" id="field_name" required>
+            </label>
+
+            <label>ISO
+                <input type="text" name="iso" id="field_iso">
+            </label>
+
+            <label>Rate
+                <input type="number" step="any" name="rate" id="field_rate">
+            </label>
+
+            <label>Active
+                <select name="is_active" id="field_is_active">
+                    <option value="1">Yes</option>
+                    <option value="0">No</option>
+                </select>
+            </label>
+
+            <p id="formMsg" role="alert" class="md-form-error" hidden></p>
+
+            <div class="md-form-actions">
+                <button type="submit" id="submitBtn" data-no-busy="1">Add</button>
+                <button type="button" class="close-modal md-cancel">Cancel</button>
             </div>
-
-            <form id="currencyForm" method="post" class="md-form"
-                action="{{ route('merchandising-masters.masters-kind-currency.store') }}">
-                @csrf
-                <input type="hidden" name="_method" id="formMethod" value="POST">
-
-                <label>Currency No *
-                    <input type="text" name="no" id="field_no" required>
-                </label>
-
-                <label>Currency *
-                    <input type="text" name="name" id="field_name" required>
-                </label>
-
-                <label>ISO
-                    <input type="text" name="iso" id="field_iso">
-                </label>
-
-                <label>Rate
-                    <input type="number" step="any" name="rate" id="field_rate">
-                </label>
-
-                <label>Active
-                    <select name="is_active" id="field_is_active">
-                        <option value="1">Yes</option>
-                        <option value="0">No</option>
-                    </select>
-                </label>
-
-                <p id="formMsg" role="alert" class="md-form-error" hidden></p>
-
-                <div class="md-form-actions">
-                    <button type="submit" id="submitBtn" data-no-busy="1">Add</button>
-                    <button type="button" class="close-modal md-cancel">Cancel</button>
-                </div>
-            </form>
-        </dialog>
-    @endcanany
+        </form>
+    </dialog>
 
     @canany(['merchandising-masters.masters-kind-currency.template', 'merchandising-masters.masters-kind-currency.import'])
         <section class="md-card">
