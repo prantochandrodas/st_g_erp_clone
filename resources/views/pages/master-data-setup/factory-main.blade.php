@@ -1,5 +1,17 @@
 @verbatim
 @endverbatim
+@php
+    $title = 'Company / Factory';
+    $options = [];
+    $fields = [
+        'code' => ['label' => 'Code', 'type' => 'text', 'required' => true],
+        'name' => ['label' => 'Name', 'type' => 'text', 'required' => true],
+        'company_no' => ['label' => 'Company No', 'type' => 'text', 'required' => false],
+        'day_start' => ['label' => 'Day starts', 'type' => 'text', 'required' => false],
+        'lunch_break' => ['label' => 'Lunch break', 'type' => 'text', 'required' => false],
+        'is_active' => ['label' => 'Active', 'type' => 'bool', 'required' => false],
+    ];
+@endphp
 <style>
     .md { padding: 14px; color: #0f172a; }
     .md-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px; margin-bottom: 12px; overflow-x: auto; }
@@ -35,18 +47,18 @@
     @if ($canEdit)
         @if ($isSetupModalPage)
             <section class="md-card md-setup-actions">
-                <button type="button" id="openSetupModal">{{ $edit ? 'Edit '.$def['title'] : 'Add '.$def['title'] }}</button>
+                <button type="button" id="openSetupModal">{{ $edit ? 'Edit '.$title : 'Add '.$title }}</button>
             </section>
             <dialog class="md-setup-modal" id="setupModal" aria-labelledby="setupModalTitle">
                 <section class="md-card">
                     <div class="md-setup-modal-heading">
-                        <h5 id="setupModalTitle">{{ $edit ? 'Edit' : 'Add' }} {{ $def['title'] }}</h5>
+                        <h5 id="setupModalTitle">{{ $edit ? 'Edit' : 'Add' }} {{ $title }}</h5>
                         <button type="button" class="md-setup-close" aria-label="Close" data-close-setup-modal>&times;</button>
                     </div>
                     <form method="post" class="md-form" action="{{ $edit ? route('master-data-setup.masters-kind-factory.update', $edit->id) : route('master-data-setup.masters-kind-factory.store') }}">
                         @csrf
                         @if ($edit) @method('PUT') @endif
-                        @foreach ($def['fields'] as $name => $f)
+                        @foreach ($fields as $name => $f)
                             @php($value = old($name, $edit ? $edit->$name : ($f['type'] === 'bool' ? 1 : '')))
                             <label>{{ $f['label'] }}{{ $f['required'] ? ' *' : '' }}
                                 @if ($f['type'] === 'bool')
@@ -110,11 +122,11 @@
             </script>
         @else
         <section class="md-card">
-            <h5>{{ $edit ? 'Edit' : 'Add' }} {{ $def['title'] }}</h5>
+            <h5>{{ $edit ? 'Edit' : 'Add' }} {{ $title }}</h5>
             <form method="post" class="md-form" action="{{ $edit ? route('master-data-setup.masters-kind-factory.update', $edit->id) : route('master-data-setup.masters-kind-factory.store') }}">
                 @csrf
                 @if ($edit) @method('PUT') @endif
-                @foreach ($def['fields'] as $name => $f)
+                @foreach ($fields as $name => $f)
                     @php($value = old($name, $edit ? $edit->$name : ($f['type'] === 'bool' ? 1 : '')))
                     <label>{{ $f['label'] }}{{ $f['required'] ? ' *' : '' }}
                         @if ($f['type'] === 'bool')
@@ -148,12 +160,12 @@
     <section class="md-card">
         <form method="get" action="/{{ $page }}" style="max-width:320px"><input type="search" name="q" value="{{ $q }}" placeholder="Search..."></form>
         <table>
-            <thead><tr><th>ID</th>@foreach ($def['fields'] as $f)<th>{{ $f['label'] }}</th>@endforeach<th>Actions</th></tr></thead>
+            <thead><tr><th>ID</th>@foreach ($fields as $f)<th>{{ $f['label'] }}</th>@endforeach<th>Actions</th></tr></thead>
             <tbody>
                 @forelse ($rows as $row)
                     <tr>
                         <td>{{ $row->id }}</td>
-                        @foreach ($def['fields'] as $name => $f)
+                        @foreach ($fields as $name => $f)
                             <td>{{ $f['type'] === 'bool' ? ($row->$name ? 'Yes' : 'No') : (isset($options[$name]) ? ($options[$name][$row->$name] ?? '—') : $row->$name) }}</td>
                         @endforeach
                         <td>
@@ -164,7 +176,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="{{ count($def['fields']) + 2 }}">Kono record nei.</td></tr>
+                    <tr><td colspan="{{ count($fields) + 2 }}">Kono record nei.</td></tr>
                 @endforelse
             </tbody>
         </table>

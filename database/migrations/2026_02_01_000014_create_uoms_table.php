@@ -14,6 +14,8 @@ return new class extends Migration
             $table->string('name');
             $table->boolean('is_active')->default(true);
             $table->unique('no');
+            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
         });
     }

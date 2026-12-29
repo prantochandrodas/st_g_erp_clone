@@ -5,6 +5,7 @@ namespace App\Http\Controllers\MasterDataSetup;
 use App\Http\Controllers\Controller;
 use App\Models\Factory;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,133 +14,63 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Yajra\DataTables\Facades\DataTables;
 
 class FactoryController extends Controller
 {
-    private const DEFINITION = [
-        'table' => 'factories',
-        'model' => 'Factory',
-        'title' => 'Company / Factory',
-        'children' => [
-            0 => [
-                0 => 'floors',
-                1 => 'factory_id',
-            ],
-            1 => [
-                0 => 'users',
-                1 => 'factory_id',
-            ],
-            2 => [
-                0 => 'cpm_rates',
-                1 => 'factory_id',
-            ],
-        ],
-        'fields' => [
-            'code' => [
-                'label' => 'Code',
-                'type' => 'text',
-                'required' => true,
-                'options' => null,
-            ],
-            'name' => [
-                'label' => 'Name',
-                'type' => 'text',
-                'required' => true,
-                'options' => null,
-            ],
-            'company_no' => [
-                'label' => 'Company No',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'day_start' => [
-                'label' => 'Day starts',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'lunch_break' => [
-                'label' => 'Lunch break',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'is_active' => [
-                'label' => 'Active',
-                'type' => 'bool',
-                'required' => false,
-                'options' => null,
-            ],
-        ],
-    ];
 
-    public function index(Request $request): View
+    public function index(): View
     {
-        $page = 'Master-Data-Setup/masters-kind-factory';
-        $def = self::DEFINITION;
-        $q = trim((string) $request->query('q', ''));
+        return view('pages.master-data-setup.masters-kind-factory');
+    }
 
-        $rows = Factory::query()
-            ->when($q !== '', function ($query) use ($q): void {
-                $query->where(function ($search) use ($q): void {
-                    $search->where('code', 'like', "%{$q}%");
-                    $search->orWhere('name', 'like', "%{$q}%");
-                    $search->orWhere('company_no', 'like', "%{$q}%");
-                    $search->orWhere('day_start', 'like', "%{$q}%");
-                    $search->orWhere('lunch_break', 'like', "%{$q}%");
-                });
+
+    public function factoryMain(): View
+    {
+        return view('pages.master-data-setup.masters-kind-factory');
+    }
+
+    public function getdata(Request $request): JsonResponse
+    {
+        if (! $request->ajax()) {
+            abort(404);
+        }
+
+        $canEdit = auth()->user()->canScreen(screen_for('Master-Data-Setup/masters-kind-factory'), 'edit');
+
+        return DataTables::of(Factory::query())
+            ->editColumn('is_active', function (Factory $row): string {
+                return $row->is_active ? 'Yes' : 'No';
             })
-            ->orderBy('id')
-            ->paginate(20)
-            ->withQueryString();
+            ->addColumn('action', function (Factory $row) use ($canEdit): string {
+                if (! $canEdit) {
+                    return '';
+                }
 
-        $options = [];
 
-        $edit = $request->query('edit') ? Factory::find($request->query('edit')) : null;
+                $editBtn = '<button type="button" class="edit" data-id="'.$row->id.'">Edit</button> ';
 
-        return view('pages.master-data-setup.masters-kind-factory', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
-    }
+                $statusBtn = '<button type="button" class="status-toggle" data-id="'.$row->id.'">'
+                    .($row->is_active ? 'Deactivate' : 'Activate').'</button> ';
 
-    public function create(): RedirectResponse
-    {
-        return redirect()->route('master-data-setup.masters-kind-factory.index', ['create' => 1]);
-    }
+                $deleteBtn = '<form action="'.route('master-data-setup.masters-kind-factory.destroy', $row->id).'" method="POST" class="in delete-form">'
+                    .csrf_field().method_field('DELETE')
+                    .'<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
+                    .'</form>';
 
-    public function factoryMain(Request $request): View
-    {
-        $page = 'Master-Data-Setup/masters-kind-factory';
-        $def = self::DEFINITION;
-        $q = trim((string) $request->query('q', ''));
-
-        $rows = Factory::query()
-            ->when($q !== '', function ($query) use ($q): void {
-                $query->where(function ($search) use ($q): void {
-                    $search->where('code', 'like', "%{$q}%");
-                    $search->orWhere('name', 'like', "%{$q}%");
-                    $search->orWhere('company_no', 'like', "%{$q}%");
-                    $search->orWhere('day_start', 'like', "%{$q}%");
-                    $search->orWhere('lunch_break', 'like', "%{$q}%");
-                });
+                return $editBtn.$statusBtn.$deleteBtn;
             })
-            ->orderBy('id')
-            ->paginate(20)
-            ->withQueryString();
-
-        $options = [];
-
-        $edit = $request->query('edit') ? Factory::find($request->query('edit')) : null;
-
-        return view('pages.master-data-setup.factory-main', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
+            ->rawColumns(['action'])
+            ->make(true);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
+        $validated = $request->validate([
             'code' => 'required|string|max:255',
-            'name' => ['required', 'string', 'max:255', Rule::unique('factories', 'name')],
+            'name' => 'required|string|max:255|unique:factories,name',
             'company_no' => 'nullable|string|max:255',
-            'day_start' => 'nullable|string|max:255',
+            'day_start' => 'nullable|string|max:10',
             'lunch_break' => 'nullable|string|max:255',
             'is_active' => 'nullable|boolean',
         ], [], [
@@ -151,32 +82,41 @@ class FactoryController extends Controller
             'is_active' => 'Active',
         ]);
 
-        if ($validator->fails()) {
-            return redirect()->back()->withInput()->withErrors($validator);
+        try {
+            DB::beginTransaction();
+
+            Factory::create([
+                'code' => $validated['code'],
+                'name' => $validated['name'],
+                'company_no' => $validated['company_no'] ?? null,
+                'day_start' => $validated['day_start'] ?? null,
+                'lunch_break' => $validated['lunch_break'] ?? null,
+                'is_active' => $validated['is_active'] ?? 1,
+            ]);
+
+            DB::commit();
+
+            return response()->json(['success' => true, 'message' => 'Factory Created Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
         }
-
-        Factory::create($validator->validated());
-
-        return back()->with('ok', 'Saved.');
     }
 
-    public function edit(Request $request, Factory $factory): RedirectResponse
+    public function edit(Factory $factory): JsonResponse
     {
-        $query = ['edit' => $factory->id];
-        if ($request->query('q') !== null) {
-            $query['q'] = $request->query('q');
-        }
-
-        return redirect()->route('master-data-setup.masters-kind-factory.index', $query);
+        return response()->json(['data' => $factory]);
     }
 
-    public function update(Request $request, Factory $factory): RedirectResponse
+    public function update(Request $request, Factory $factory): JsonResponse
     {
-        $validator = Validator::make($request->all(), [
+        $validated = $request->validate([
             'code' => 'required|string|max:255',
             'name' => ['required', 'string', 'max:255', Rule::unique('factories', 'name')->ignore($factory->id)],
             'company_no' => 'nullable|string|max:255',
-            'day_start' => 'nullable|string|max:255',
+            'day_start' => 'nullable|string|max:10',
             'lunch_break' => 'nullable|string|max:255',
             'is_active' => 'nullable|boolean',
         ], [], [
@@ -188,45 +128,66 @@ class FactoryController extends Controller
             'is_active' => 'Active',
         ]);
 
-        if ($validator->fails()) {
-            return redirect()->back()->withInput()->withErrors($validator);
+        
+        try {
+            DB::beginTransaction();
+
+            $factory->update([
+                'code' => $validated['code'],
+                'name' => $validated['name'],
+                'company_no' => $validated['company_no'] ?? null,
+                'day_start' => $validated['day_start'] ?? null,
+                'lunch_break' => $validated['lunch_break'] ?? null,
+                'is_active' => $validated['is_active'] ?? $factory->is_active,
+            ]);
+
+            DB::commit();
+
+            return response()->json(['success' => true, 'message' => 'Factory Updated Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
         }
-
-        $factory->update($validator->validated());
-
-        return redirect()->route('master-data-setup.masters-kind-factory.index')->with('ok', 'Changes saved.');
     }
 
-    public function destroy(Factory $factory): RedirectResponse
+    public function statusUpdate(Factory $factory): JsonResponse
     {
+        $factory->update(['is_active' => ! $factory->is_active]);
 
+        return response()->json(['success' => true, 'message' => 'Status Updated Successfully!']);
+    }
+
+    public function destroy(Factory $factory): JsonResponse
+    {
         if (DB::table('floors')->where('factory_id', $factory->id)->exists()) {
-            return back()->withErrors('Delete kora jabe na: floors table-e eta use hocche.');
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: floors table-e eta use hocche.'], 422);
         }
 
         if (DB::table('users')->where('factory_id', $factory->id)->exists()) {
-            return back()->withErrors('Delete kora jabe na: users table-e eta use hocche.');
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: users table-e eta use hocche.'], 422);
         }
 
         if (DB::table('cpm_rates')->where('factory_id', $factory->id)->exists()) {
-            return back()->withErrors('Delete kora jabe na: cpm_rates table-e eta use hocche.');
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: cpm_rates table-e eta use hocche.'], 422);
         }
 
         try {
             $factory->delete();
-        } catch (QueryException) {
-            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
+        } catch (QueryException $e) {
+            report($e);
+
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
         }
 
-        return back()->with('ok', 'Deleted.');
+        return response()->json(['success' => true, 'message' => 'Factory Deleted Successfully!']);
     }
 
-    public function template(Request $request): StreamedResponse
+    public function template(): StreamedResponse
     {
-        $headers = ['code', 'name', 'company_no', 'day_start', 'lunch_break', 'is_active'];
-
-        return response()->streamDownload(function () use ($headers): void {
-            echo implode(',', $headers)."\n";
+        return response()->streamDownload(function (): void {
+            echo "code,name,company_no,day_start,lunch_break,is_active\n";
         }, 'factories.csv');
     }
 
@@ -239,42 +200,35 @@ class FactoryController extends Controller
 
         DB::transaction(function () use ($handle, $headers): void {
             $line = 1;
+
             while (($cells = fgetcsv($handle, escape: '')) !== false) {
                 $line++;
+
                 if (count($cells) !== count($headers)) {
                     continue;
                 }
 
-                $row = array_combine($headers, $cells);
+                $validator = Validator::make(array_combine($headers, $cells), [
+                    'code' => 'required|string|max:255',
+                    'name' => 'required|string|max:255|unique:factories,name',
+                    'company_no' => 'nullable|string|max:255',
+                    'day_start' => 'nullable|string|max:10',
+                    'lunch_break' => 'nullable|string|max:255',
+                    'is_active' => 'nullable|boolean',
+                ]);
 
-                try {
-                    Factory::create($this->validated($row));
-                } catch (ValidationException $exception) {
-                    throw ValidationException::withMessages(['file' => "Line {$line}: ".$exception->getMessage()]);
+                if ($validator->fails()) {
+                    throw ValidationException::withMessages([
+                        'file' => "Line {$line}: ".$validator->errors()->first(),
+                    ]);
                 }
+
+                Factory::create($validator->validated());
             }
         });
+
         fclose($handle);
 
         return back()->with('ok', 'Imported.');
-    }
-
-    private function validated(array $input, ?int $id = null): array
-    {
-        return Validator::make($input, [
-            'code' => ['required', 'string', 'max:255'],
-            'name' => ['required', 'string', 'max:255', Rule::unique('factories', 'name')->ignore($id)],
-            'company_no' => ['nullable', 'string', 'max:255'],
-            'day_start' => ['nullable', 'string', 'max:255'],
-            'lunch_break' => ['nullable', 'string', 'max:255'],
-            'is_active' => ['nullable', 'boolean'],
-        ], [], [
-            'code' => 'Code',
-            'name' => 'Name',
-            'company_no' => 'Company No',
-            'day_start' => 'Day starts',
-            'lunch_break' => 'Lunch break',
-            'is_active' => 'Active',
-        ])->validate();
     }
 }
