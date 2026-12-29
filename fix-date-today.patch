@@ -1,0 +1,74 @@
+diff --git a/resources/views/pages/master-data-setup/capacity-employees.blade.php b/resources/views/pages/master-data-setup/capacity-employees.blade.php
+index 12beb13..0894b26 100644
+--- a/resources/views/pages/master-data-setup/capacity-employees.blade.php
++++ b/resources/views/pages/master-data-setup/capacity-employees.blade.php
+@@ -106,6 +106,12 @@ function openModal(html) {
+                 $('#employeeFormBox').html(html);
+                 modal.showModal();
+ 
++                // app.js er Today button modal er HTML bodlale kaj kore na, tai abar boshano hocche
++                $('#employeeFormBox input[type="date"]').each(function() {
++                    $(this).next('.today-btn').remove();
++                    $(this).after('<button type="button" class="today-btn">Today</button>');
++                });
++
+                 // dropdown modal er bhitorei rakhte hobe, noyto modal er pichone chole jay
+                 $('#employeeFormBox select').select2({
+                     width: '100%',
+@@ -122,6 +128,19 @@ function openModal(html) {
+                 e.preventDefault();
+             });
+ 
++            $('#employeeModal').on('click', '.today-btn', function() {
++                var now = new Date();
++                now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
++                $(this).prev('input[type="date"]').val(now.toISOString().slice(0, 10));
++            });
++
++            // field er je kono jaygay click korlei calendar khulbe
++            $('#employeeModal').on('click', 'input[type="date"]', function() {
++                try {
++                    this.showPicker();
++                } catch (e) {}
++            });
++
+             $(document).on('click', '.close-modal', function() {
+                 modal.close();
+             });
+diff --git a/resources/views/pages/master-data-setup/masters-kind-cost.blade.php b/resources/views/pages/master-data-setup/masters-kind-cost.blade.php
+index a0f7207..1b1f5c0 100644
+--- a/resources/views/pages/master-data-setup/masters-kind-cost.blade.php
++++ b/resources/views/pages/master-data-setup/masters-kind-cost.blade.php
+@@ -123,6 +123,12 @@ function openModal(html) {
+                 $('#cpmRateFormBox').html(html);
+                 modal.showModal();
+ 
++                // app.js er Today button modal er HTML bodlale kaj kore na, tai abar boshano hocche
++                $('#cpmRateFormBox input[type="date"]').each(function() {
++                    $(this).next('.today-btn').remove();
++                    $(this).after('<button type="button" class="today-btn">Today</button>');
++                });
++
+                 // dropdown modal er bhitorei rakhte hobe, noyto modal er pichone chole jay
+                 $('#cpmRateFormBox select').select2({
+                     width: '100%',
+@@ -139,6 +145,19 @@ function openModal(html) {
+                 e.preventDefault();
+             });
+ 
++            $('#cpmRateModal').on('click', '.today-btn', function() {
++                var now = new Date();
++                now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
++                $(this).prev('input[type="date"]').val(now.toISOString().slice(0, 10));
++            });
++
++            // field er je kono jaygay click korlei calendar khulbe
++            $('#cpmRateModal').on('click', 'input[type="date"]', function() {
++                try {
++                    this.showPicker();
++                } catch (e) {}
++            });
++
+             $(document).on('click', '.close-modal', function() {
+                 modal.close();
+             });
