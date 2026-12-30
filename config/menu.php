@@ -375,6 +375,7 @@ return [
             'label' => 'System Settings', 'icon' => 'fa-solid fa-gears', 'color' => '#93c5fd',
             'links' => [
                 ['url' => 'System-Settings/item-category', 'label' => 'Item Category', 'icon' => 'fa-solid fa-layer-group'],
+                ['url' => 'System-Settings/garment-type', 'label' => 'Garment Type', 'icon' => 'fa-solid fa-shirt'],
             ],
         ],
     ],

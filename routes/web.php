@@ -614,5 +614,13 @@ Route::middleware(['auth', 'screen'])->group(function () {
         Route::get('/item-category/edit/{id}', [\App\Http\Controllers\SystemSettings\ItemCategoryController::class, 'edit'])->name('item-category.edit');
         Route::put('/item-category/update/{id}', [\App\Http\Controllers\SystemSettings\ItemCategoryController::class, 'update'])->name('item-category.update');
         Route::delete('/item-category/distroy/{id}', [\App\Http\Controllers\SystemSettings\ItemCategoryController::class, 'distroy'])->name('item-category.distroy');
+        Route::get('/garment-type', [\App\Http\Controllers\SystemSettings\GarmentTypeController::class, 'index'])->name('garment-type.index');
+        Route::get('/garment-type/getdata', [\App\Http\Controllers\SystemSettings\GarmentTypeController::class, 'getdata'])->name('garment-type.getdata');
+        Route::get('/garment-type/template', [\App\Http\Controllers\SystemSettings\GarmentTypeController::class, 'template'])->name('garment-type.template');
+        Route::post('/garment-type/import', [\App\Http\Controllers\SystemSettings\GarmentTypeController::class, 'import'])->name('garment-type.import');
+        Route::post('/garment-type/store', [\App\Http\Controllers\SystemSettings\GarmentTypeController::class, 'store'])->name('garment-type.store');
+        Route::get('/garment-type/edit/{id}', [\App\Http\Controllers\SystemSettings\GarmentTypeController::class, 'edit'])->name('garment-type.edit');
+        Route::put('/garment-type/update/{id}', [\App\Http\Controllers\SystemSettings\GarmentTypeController::class, 'update'])->name('garment-type.update');
+        Route::delete('/garment-type/distroy/{id}', [\App\Http\Controllers\SystemSettings\GarmentTypeController::class, 'distroy'])->name('garment-type.distroy');
     });
 });
