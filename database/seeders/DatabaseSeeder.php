@@ -31,6 +31,7 @@ class DatabaseSeeder extends Seeder
             LineSeeder::class,
             BuyerSeeder::class,
             ItemSeeder::class,
+            ItemCategorySeeder::class,
             MerchandiserSeeder::class,
             CpmRateSeeder::class,
             ProductionDefaultSeeder::class,
