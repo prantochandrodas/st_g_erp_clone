@@ -1,63 +1,59 @@
 <?php
 
-namespace App\Http\Controllers\MerchandisingMasters;
+namespace App\Http\Controllers\MasterDataSetup;
 
 use App\Http\Controllers\Controller;
-use App\Models\Company;
+use App\Models\Floor;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rule;
 use Yajra\DataTables\Facades\DataTables;
 
-class CompanyController extends Controller implements HasMiddleware
+class FloorController extends Controller implements HasMiddleware
 {
     public static function middleware(): array
     {
         return [
             'auth',
-            new Middleware('permission:merchandising-masters.masters-kind-company.view', only: ['index', 'getdata']),
-            new Middleware('permission:merchandising-masters.masters-kind-company.create', only: ['store']),
-            new Middleware('permission:merchandising-masters.masters-kind-company.edit', only: ['edit', 'update']),
-            new Middleware('permission:merchandising-masters.masters-kind-company.status', only: ['statusUpdate']),
-            new Middleware('permission:merchandising-masters.masters-kind-company.delete', only: ['distroy']),
-            new Middleware('permission:merchandising-masters.masters-kind-company.template', only: ['template']),
-            new Middleware('permission:merchandising-masters.masters-kind-company.import', only: ['import']),
+            new Middleware('permission:master-data-setup.masters-kind-floor.view', only: ['index', 'getdata']),
+            new Middleware('permission:master-data-setup.masters-kind-floor.create', only: ['store']),
+            new Middleware('permission:master-data-setup.masters-kind-floor.edit', only: ['edit', 'update']),
+            new Middleware('permission:master-data-setup.masters-kind-floor.delete', only: ['distroy']),
+            new Middleware('permission:master-data-setup.masters-kind-floor.template', only: ['template']),
+            new Middleware('permission:master-data-setup.masters-kind-floor.import', only: ['import']),
         ];
     }
 
     public function index()
     {
-        return view('pages.merchandising-masters.masters-kind-company');
+        return view('pages.master-data-setup.masters-kind-floor', $this->options());
     }
 
     public function getdata(Request $request)
     {
         if ($request->ajax()) {
-            return DataTables::of(Company::query()->orderByDesc('id'))
-                ->editColumn('is_active', function ($row) {
-                    return $row->is_active ? 'Yes' : 'No';
+            $factories = DB::table('factories')->pluck('name', 'id');
+
+            return DataTables::of(Floor::query()->orderByDesc('id'))
+                ->editColumn('factory_id', function ($row) use ($factories) {
+                    return $factories[$row->factory_id] ?? '—';
                 })
                 ->addColumn('action', function ($row) {
                     $user = auth()->user();
                     $buttons = '';
 
-                    if ($user->can('merchandising-masters.masters-kind-company.edit')) {
-                        $buttons .= '<button type="button" class="edit" data-id="'.$row->id.'">Edit</button> ';
+                    if ($user->can('master-data-setup.masters-kind-floor.edit')) {
+                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
                     }
 
-                    if ($user->can('merchandising-masters.masters-kind-company.status')) {
-                        $buttons .= '<button type="button" class="status-toggle" data-id="'.$row->id.'">'
-                        .($row->is_active ? 'Deactivate' : 'Activate').'</button> ';
-                    }
-
-                    if ($user->can('merchandising-masters.masters-kind-company.delete')) {
-                        $buttons .= '<form action="'.route('merchandising-masters.masters-kind-company.distroy', $row->id).'" method="POST" class="in delete-form">
-                        '.csrf_field().method_field('DELETE').'
-                        <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
-                    </form>';
+                    if ($user->can('master-data-setup.masters-kind-floor.delete')) {
+                        $buttons .= '<form action="' . route('master-data-setup.masters-kind-floor.distroy', $row->id) . '" method="POST" class="in delete-form">'
+                            . csrf_field() . method_field('DELETE')
+                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
+                            . '</form>';
                     }
 
                     return $buttons;
@@ -70,113 +66,99 @@ class CompanyController extends Controller implements HasMiddleware
     public function store(Request $request)
     {
         $request->validate([
-            'no' => 'required|string|max:255|unique:companies,no',
+            'factory_id' => 'required|exists:factories,id',
+            'code' => ['required', 'string', 'max:255', Rule::unique('floors', 'code')->where('factory_id', $request->factory_id)],
             'name' => 'required|string|max:255',
-            'alias' => 'nullable|string|max:255',
-            'is_active' => 'nullable|boolean',
+            'sort' => 'nullable|numeric',
         ]);
 
         try {
             DB::beginTransaction();
 
-            Company::create([
-                'no' => $request->no,
+            Floor::create([
+                'factory_id' => $request->factory_id,
+                'code' => $request->code,
                 'name' => $request->name,
-                'alias' => $request->alias,
-                'is_active' => $request->is_active ?? 1,
+                'sort' => $request->sort,
             ]);
 
             DB::commit();
-
-            return response()->json(['success' => true, 'message' => 'Company Created Successfully!']);
+            return response()->json(['success' => true, 'message' => 'Floor Created Successfully!']);
         } catch (\Exception $e) {
             DB::rollBack();
             report($e);
-
             return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
         }
     }
 
     public function edit($id)
     {
-        $edit = Company::findOrFail($id);
+        $edit = Floor::findOrFail($id);
 
-        return view('pages.merchandising-masters.company-form', compact('edit'));
+        return view('pages.master-data-setup.floor-form', ['edit' => $edit] + $this->options());
     }
 
     public function update(Request $request, $id)
     {
-        $find = Company::find($id);
+        $find = Floor::find($id);
 
         if (! $find) {
-            return response()->json(['success' => false, 'message' => 'Company not found!'], 404);
+            return response()->json(['success' => false, 'message' => 'Floor not found!'], 404);
         }
 
         $request->validate([
-            'no' => 'required|string|max:255|unique:companies,no,'.$find->id,
+            'factory_id' => 'required|exists:factories,id',
+            'code' => ['required', 'string', 'max:255', Rule::unique('floors', 'code')->where('factory_id', $request->factory_id)->ignore($find->id)],
             'name' => 'required|string|max:255',
-            'alias' => 'nullable|string|max:255',
-            'is_active' => 'nullable|boolean',
+            'sort' => 'nullable|numeric',
         ]);
 
         try {
             DB::beginTransaction();
 
             $find->update([
-                'no' => $request->no,
+                'factory_id' => $request->factory_id,
+                'code' => $request->code,
                 'name' => $request->name,
-                'alias' => $request->alias,
-                'is_active' => $request->is_active ?? $find->is_active,
+                'sort' => $request->sort,
             ]);
 
             DB::commit();
-
-            return response()->json(['success' => true, 'message' => 'Company Updated Successfully!']);
+            return response()->json(['success' => true, 'message' => 'Floor Updated Successfully!']);
         } catch (\Exception $e) {
             DB::rollBack();
             report($e);
-
             return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
         }
     }
 
-    public function statusUpdate($id)
-    {
-        $find = Company::find($id);
-
-        if (! $find) {
-            return response()->json(['success' => false, 'message' => 'Company not found!'], 404);
-        }
-
-        $find->update(['is_active' => ! $find->is_active]);
-
-        return response()->json(['success' => true, 'message' => 'Status Updated Successfully!']);
-    }
-
     public function distroy($id)
     {
-        $find = Company::find($id);
+        $find = Floor::find($id);
 
         if (! $find) {
-            return response()->json(['success' => false, 'message' => 'Company not found!'], 404);
+            return response()->json(['success' => false, 'message' => 'Floor not found!'], 404);
+        }
+
+        if (DB::table('lines')->where('floor_id', $find->id)->exists()) {
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: lines table-e eta use hocche.'], 422);
         }
 
         try {
             $find->delete();
         } catch (\Exception $e) {
             report($e);
-
             return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
         }
 
-        return response()->json(['success' => true, 'message' => 'Company Deleted Successfully!']);
+        return response()->json(['success' => true, 'message' => 'Floor Deleted Successfully!']);
     }
 
     public function template()
     {
         return response()->streamDownload(function () {
-            echo "no,name,alias,is_active\n";
-        }, 'companies.csv');
+            echo "factory_id,code,name,sort\n";
+        }, 'floors.csv');
     }
 
     public function import(Request $request)
@@ -184,7 +166,7 @@ class CompanyController extends Controller implements HasMiddleware
         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
-        $headers = array_map(fn ($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+        $headers = array_map(fn($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
 
         DB::transaction(function () use ($handle, $headers) {
             $line = 1;
@@ -196,25 +178,38 @@ class CompanyController extends Controller implements HasMiddleware
                     continue;
                 }
 
-                $validator = Validator::make(array_combine($headers, $cells), [
-                    'no' => 'required|string|max:255|unique:companies,no',
+                $row = array_combine($headers, $cells);
+
+                if (! empty($row['factory_id'])) {
+                    $row['factory_id'] = DB::table('factories')->where('name', $row['factory_id'])->value('id') ?? 0;
+                }
+
+                $validator = Validator::make($row, [
+                    'factory_id' => 'required|exists:factories,id',
+                    'code' => ['required', 'string', 'max:255', Rule::unique('floors', 'code')->where('factory_id', $row['factory_id'] ?? null)],
                     'name' => 'required|string|max:255',
-                    'alias' => 'nullable|string|max:255',
-                    'is_active' => 'nullable|boolean',
+                    'sort' => 'nullable|numeric',
                 ]);
 
                 if ($validator->fails()) {
-                    throw ValidationException::withMessages([
-                        'file' => "Line {$line}: ".$validator->errors()->first(),
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'file' => "Line {$line}: " . $validator->errors()->first(),
                     ]);
                 }
 
-                Company::create($validator->validated());
+                Floor::create($validator->validated());
             }
         });
 
         fclose($handle);
 
         return back()->with('ok', 'Imported.');
+    }
+
+    private function options(): array
+    {
+        return [
+            'factories' => DB::table('factories')->orderBy('name')->pluck('name', 'id'),
+        ];
     }
 }
