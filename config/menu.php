@@ -371,5 +371,11 @@ return [
                 ['url' => 'Admin-Panel/databank-index', 'label' => 'Data Archive', 'icon' => 'fa-solid fa-box-archive'],
             ],
         ],
+        [
+            'label' => 'System Settings', 'icon' => 'fa-solid fa-gears', 'color' => '#93c5fd',
+            'links' => [
+                ['url' => 'System-Settings/item-category', 'label' => 'Item Category', 'icon' => 'fa-solid fa-layer-group'],
+            ],
+        ],
     ],
 ];

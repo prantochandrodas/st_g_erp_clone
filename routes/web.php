@@ -604,4 +604,15 @@ Route::middleware(['auth', 'screen'])->group(function () {
         Route::view('/store-stock', 'pages.store.store-stock')->name('store-stock');
         Route::view('/store-stores', 'pages.store.store-stores')->name('store-stores');
     });
+
+    Route::prefix('System-Settings')->name('system-settings.')->group(function () {
+        Route::get('/item-category', [\App\Http\Controllers\SystemSettings\ItemCategoryController::class, 'index'])->name('item-category.index');
+        Route::get('/item-category/getdata', [\App\Http\Controllers\SystemSettings\ItemCategoryController::class, 'getdata'])->name('item-category.getdata');
+        Route::get('/item-category/template', [\App\Http\Controllers\SystemSettings\ItemCategoryController::class, 'template'])->name('item-category.template');
+        Route::post('/item-category/import', [\App\Http\Controllers\SystemSettings\ItemCategoryController::class, 'import'])->name('item-category.import');
+        Route::post('/item-category/store', [\App\Http\Controllers\SystemSettings\ItemCategoryController::class, 'store'])->name('item-category.store');
+        Route::get('/item-category/edit/{id}', [\App\Http\Controllers\SystemSettings\ItemCategoryController::class, 'edit'])->name('item-category.edit');
+        Route::put('/item-category/update/{id}', [\App\Http\Controllers\SystemSettings\ItemCategoryController::class, 'update'])->name('item-category.update');
+        Route::delete('/item-category/distroy/{id}', [\App\Http\Controllers\SystemSettings\ItemCategoryController::class, 'distroy'])->name('item-category.distroy');
+    });
 });

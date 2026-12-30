@@ -78,6 +78,7 @@ class PermissionRegistry
         'Master-Data-Setup/masters-kind-cost' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
         'Master-Data-Setup/masters-kind-defaults' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
         'Master-Data-Setup/capacity-employees' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+        'System-Settings/item-category' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
         'Admin-Panel/settings-index' => ['view', 'create', 'edit', 'delete', 'status'],
         'Admin-Panel/settings-roles-page' => ['view', 'create', 'edit'],
         'Admin-Panel/settings-system' => ['view', 'edit'],
