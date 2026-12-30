@@ -376,6 +376,7 @@ return [
             'links' => [
                 ['url' => 'System-Settings/item-category', 'label' => 'Item Category', 'icon' => 'fa-solid fa-layer-group'],
                 ['url' => 'System-Settings/garment-type', 'label' => 'Garment Type', 'icon' => 'fa-solid fa-shirt'],
+                ['url' => 'System-Settings/fabric-type', 'label' => 'Fabric Type', 'icon' => 'fa-solid fa-scroll'],
             ],
         ],
     ],
