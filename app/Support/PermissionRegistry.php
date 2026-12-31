@@ -81,6 +81,7 @@ class PermissionRegistry
         'System-Settings/item-category' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
         'System-Settings/garment-type' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
         'System-Settings/fabric-type' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+        'System-Settings/order-type' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
         'Admin-Panel/settings-index' => ['view', 'create', 'edit', 'delete', 'status'],
         'Admin-Panel/settings-roles-page' => ['view', 'create', 'edit'],
         'Admin-Panel/settings-system' => ['view', 'edit'],

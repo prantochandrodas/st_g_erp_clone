@@ -630,5 +630,13 @@ Route::middleware(['auth', 'screen'])->group(function () {
         Route::get('/fabric-type/edit/{id}', [\App\Http\Controllers\SystemSettings\FabricTypeController::class, 'edit'])->name('fabric-type.edit');
         Route::put('/fabric-type/update/{id}', [\App\Http\Controllers\SystemSettings\FabricTypeController::class, 'update'])->name('fabric-type.update');
         Route::delete('/fabric-type/distroy/{id}', [\App\Http\Controllers\SystemSettings\FabricTypeController::class, 'distroy'])->name('fabric-type.distroy');
+        Route::get('/order-type', [\App\Http\Controllers\SystemSettings\OrderTypeController::class, 'index'])->name('order-type.index');
+        Route::get('/order-type/getdata', [\App\Http\Controllers\SystemSettings\OrderTypeController::class, 'getdata'])->name('order-type.getdata');
+        Route::get('/order-type/template', [\App\Http\Controllers\SystemSettings\OrderTypeController::class, 'template'])->name('order-type.template');
+        Route::post('/order-type/import', [\App\Http\Controllers\SystemSettings\OrderTypeController::class, 'import'])->name('order-type.import');
+        Route::post('/order-type/store', [\App\Http\Controllers\SystemSettings\OrderTypeController::class, 'store'])->name('order-type.store');
+        Route::get('/order-type/edit/{id}', [\App\Http\Controllers\SystemSettings\OrderTypeController::class, 'edit'])->name('order-type.edit');
+        Route::put('/order-type/update/{id}', [\App\Http\Controllers\SystemSettings\OrderTypeController::class, 'update'])->name('order-type.update');
+        Route::delete('/order-type/distroy/{id}', [\App\Http\Controllers\SystemSettings\OrderTypeController::class, 'distroy'])->name('order-type.distroy');
     });
 });
