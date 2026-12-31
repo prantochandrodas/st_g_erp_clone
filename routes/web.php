@@ -670,5 +670,13 @@ Route::middleware(['auth', 'screen'])->group(function () {
         Route::get('/color/edit/{id}', [\App\Http\Controllers\SystemSettings\ColorController::class, 'edit'])->name('color.edit');
         Route::put('/color/update/{id}', [\App\Http\Controllers\SystemSettings\ColorController::class, 'update'])->name('color.update');
         Route::delete('/color/distroy/{id}', [\App\Http\Controllers\SystemSettings\ColorController::class, 'distroy'])->name('color.distroy');
+        Route::get('/size', [\App\Http\Controllers\SystemSettings\SizeController::class, 'index'])->name('size.index');
+        Route::get('/size/getdata', [\App\Http\Controllers\SystemSettings\SizeController::class, 'getdata'])->name('size.getdata');
+        Route::get('/size/template', [\App\Http\Controllers\SystemSettings\SizeController::class, 'template'])->name('size.template');
+        Route::post('/size/import', [\App\Http\Controllers\SystemSettings\SizeController::class, 'import'])->name('size.import');
+        Route::post('/size/store', [\App\Http\Controllers\SystemSettings\SizeController::class, 'store'])->name('size.store');
+        Route::get('/size/edit/{id}', [\App\Http\Controllers\SystemSettings\SizeController::class, 'edit'])->name('size.edit');
+        Route::put('/size/update/{id}', [\App\Http\Controllers\SystemSettings\SizeController::class, 'update'])->name('size.update');
+        Route::delete('/size/distroy/{id}', [\App\Http\Controllers\SystemSettings\SizeController::class, 'distroy'])->name('size.distroy');
     });
 });

@@ -382,6 +382,7 @@ return [
                 ['url' => 'System-Settings/unit', 'label' => 'Unit', 'icon' => 'fa-solid fa-scale-balanced'],
                 ['url' => 'System-Settings/order-process', 'label' => 'Order Process', 'icon' => 'fa-solid fa-diagram-project'],
                 ['url' => 'System-Settings/color', 'label' => 'Color', 'icon' => 'fa-solid fa-palette'],
+                ['url' => 'System-Settings/size', 'label' => 'Size', 'icon' => 'fa-solid fa-ruler'],
             ],
         ],
     ],

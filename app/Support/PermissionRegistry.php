@@ -86,6 +86,7 @@ class PermissionRegistry
         'System-Settings/unit' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
         'System-Settings/order-process' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
         'System-Settings/color' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+        'System-Settings/size' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
         'Admin-Panel/settings-index' => ['view', 'create', 'edit', 'delete', 'status'],
         'Admin-Panel/settings-roles-page' => ['view', 'create', 'edit'],
         'Admin-Panel/settings-system' => ['view', 'edit'],
