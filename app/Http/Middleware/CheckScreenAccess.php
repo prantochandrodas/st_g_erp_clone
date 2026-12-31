@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\PermissionRegistry;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,6 +20,18 @@ class CheckScreenAccess
             abort_if($request->expectsJson(), 401);
 
             return redirect()->route('login')->withErrors(['username' => 'Apnar access bondho ache.']);
+        }
+
+        if ($user->isAdmin()) {
+            return $next($request);
+        }
+
+        $permissionName = PermissionRegistry::permissionForRequest($request);
+
+        if ($permissionName !== null) {
+            abort_unless($user->checkPermissionSafe($permissionName), 403, 'Ei kajer permission apnar nei.');
+
+            return $next($request);
         }
 
         $ability = $request->isMethodSafe() ? 'view' : 'edit';

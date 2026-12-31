@@ -6,9 +6,11 @@
 @section('page')
     @include('partials.masters-tabs')
 
-    <section class="md-card md-toolbar">
-        <button type="button" id="addGmtItem">Add GMT Item</button>
-    </section>
+    @can('merchandising-masters.masters-kind-gmtitem.create')
+        <section class="md-card md-toolbar">
+            <button type="button" id="addGmtItem">Add GMT Item</button>
+        </section>
+    @endcan
 
     <dialog id="gmtItemModal" class="md-dialog">
         <div id="gmtItemFormBox">
@@ -55,10 +57,19 @@
             var table = $('#gmtItemTable').DataTable({
                 processing: true,
                 serverSide: true,
+                order: [],
                 pageLength: 20,
                 ajax: '{{ route('merchandising-masters.masters-kind-gmtitem.getdata') }}',
                 columns: [
-                    { data: 'id', name: 'id' },
+                    {
+                        data: null,
+                        name: 'id',
+                        render: function(data, type, row, meta) {
+                            return meta.row + meta.settings._iDisplayStart + 1;
+                        },
+                        orderable: false,
+                        searchable: false
+                    },
                     { data: 'no', name: 'no' },
                     { data: 'name', name: 'name', defaultContent: '' },
                     { data: 'title', name: 'title', defaultContent: '' },

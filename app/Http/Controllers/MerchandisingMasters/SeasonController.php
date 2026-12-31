@@ -5,12 +5,29 @@ namespace App\Http\Controllers\MerchandisingMasters;
 use App\Http\Controllers\Controller;
 use App\Models\Season;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
-class SeasonController extends Controller
+class SeasonController extends Controller implements HasMiddleware
 {
+    public static function middleware(): array
+    {
+        return [
+            'auth',
+            new Middleware('permission:merchandising-masters.masters-kind-season.view', only: ['index', 'getdata']),
+            new Middleware('permission:merchandising-masters.masters-kind-season.create', only: ['store']),
+            new Middleware('permission:merchandising-masters.masters-kind-season.edit', only: ['edit', 'update']),
+            new Middleware('permission:merchandising-masters.masters-kind-season.status', only: ['statusUpdate']),
+            new Middleware('permission:merchandising-masters.masters-kind-season.delete', only: ['distroy']),
+            new Middleware('permission:merchandising-masters.masters-kind-season.template', only: ['template']),
+            new Middleware('permission:merchandising-masters.masters-kind-season.import', only: ['import']),
+        ];
+    }
+
     public function index()
     {
         return view('pages.merchandising-masters.masters-kind-season', $this->options());
@@ -20,8 +37,7 @@ class SeasonController extends Controller
     {
         if ($request->ajax()) {
             $pbuyers = DB::table('pbuyers')->pluck('name', 'id');
-
-            return DataTables::of(Season::query())
+            return DataTables::of(Season::query()->orderByDesc('id'))
                 ->editColumn('pbuyer_id', function ($row) use ($pbuyers) {
                     return $pbuyers[$row->pbuyer_id] ?? '—';
                 })
@@ -29,17 +45,26 @@ class SeasonController extends Controller
                     return $row->is_active ? 'Yes' : 'No';
                 })
                 ->addColumn('action', function ($row) {
-                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+                    $user = auth()->user();
+                    $buttons = '';
 
-                    $statusBtn = '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
-                        . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
+                    if ($user->can('merchandising-masters.masters-kind-season.edit')) {
+                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+                    }
 
-                    $deleteBtn = '<form action="' . route('merchandising-masters.masters-kind-season.distroy', $row->id) . '" method="POST" class="in delete-form">
+                    if ($user->can('merchandising-masters.masters-kind-season.status')) {
+                        $buttons .= '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
+                            . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
+                    }
+
+                    if ($user->can('merchandising-masters.masters-kind-season.delete')) {
+                        $buttons .= '<form action="' . route('merchandising-masters.masters-kind-season.distroy', $row->id) . '" method="POST" class="in delete-form">
                         ' . csrf_field() . method_field('DELETE') . '
                         <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
                     </form>';
+                    }
 
-                    return $editBtn . $statusBtn . $deleteBtn;
+                    return $buttons;
                 })
                 ->rawColumns(['action'])
                 ->make(true);
@@ -66,10 +91,12 @@ class SeasonController extends Controller
             ]);
 
             DB::commit();
+
             return response()->json(['success' => true, 'message' => 'Season Created Successfully!']);
         } catch (\Exception $e) {
             DB::rollBack();
             report($e);
+
             return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
         }
     }
@@ -107,10 +134,12 @@ class SeasonController extends Controller
             ]);
 
             DB::commit();
+
             return response()->json(['success' => true, 'message' => 'Season Updated Successfully!']);
         } catch (\Exception $e) {
             DB::rollBack();
             report($e);
+
             return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
         }
     }
@@ -140,6 +169,7 @@ class SeasonController extends Controller
             $find->delete();
         } catch (\Exception $e) {
             report($e);
+
             return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
         }
 
@@ -184,7 +214,7 @@ class SeasonController extends Controller
                 ]);
 
                 if ($validator->fails()) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
+                    throw ValidationException::withMessages([
                         'file' => "Line {$line}: " . $validator->errors()->first(),
                     ]);
                 }

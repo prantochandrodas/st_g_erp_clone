@@ -8,6 +8,8 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -16,8 +18,22 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Yajra\DataTables\Facades\DataTables;
 
-class LocalAgentController extends Controller
+class LocalAgentController extends Controller implements HasMiddleware
 {
+    public static function middleware(): array
+    {
+        return [
+            'auth',
+            new Middleware('permission:merchandising-masters.masters-kind-localagent.view', only: ['index', 'getdata']),
+            new Middleware('permission:merchandising-masters.masters-kind-localagent.create', only: ['store']),
+            new Middleware('permission:merchandising-masters.masters-kind-localagent.edit', only: ['edit', 'update']),
+            new Middleware('permission:merchandising-masters.masters-kind-localagent.status', only: ['statusUpdate']),
+            new Middleware('permission:merchandising-masters.masters-kind-localagent.delete', only: ['destroy']),
+            new Middleware('permission:merchandising-masters.masters-kind-localagent.template', only: ['template']),
+            new Middleware('permission:merchandising-masters.masters-kind-localagent.import', only: ['import']),
+        ];
+    }
+
     public function index(): View
     {
         return view('pages.merchandising-masters.masters-kind-localagent');
@@ -29,28 +45,31 @@ class LocalAgentController extends Controller
             abort(404);
         }
 
-        $canEdit = auth()->user()->canScreen(screen_for('Merchandising-Masters/masters-kind-localagent'), 'edit');
-
-        return DataTables::of(LocalAgent::query())
+        return DataTables::of(LocalAgent::query()->orderByDesc('id'))
             ->editColumn('is_active', function (LocalAgent $row): string {
                 return $row->is_active ? 'Yes' : 'No';
             })
-            ->addColumn('action', function (LocalAgent $row) use ($canEdit): string {
-                if (! $canEdit) {
-                    return '';
+            ->addColumn('action', function (LocalAgent $row): string {
+                $user = auth()->user();
+                $buttons = '';
+
+                if ($user->can('merchandising-masters.masters-kind-localagent.edit')) {
+                    $buttons .= '<button type="button" class="edit" data-id="'.$row->id.'">Edit</button> ';
                 }
 
-                $editBtn = '<button type="button" class="edit" data-id="'.$row->id.'">Edit</button> ';
-
-                $statusBtn = '<button type="button" class="status-toggle" data-id="'.$row->id.'">'
+                if ($user->can('merchandising-masters.masters-kind-localagent.status')) {
+                    $buttons .= '<button type="button" class="status-toggle" data-id="'.$row->id.'">'
                     .($row->is_active ? 'Deactivate' : 'Activate').'</button> ';
+                }
 
-                $deleteBtn = '<form action="'.route('merchandising-masters.masters-kind-localagent.destroy', $row->id).'" method="POST" class="in delete-form">'
+                if ($user->can('merchandising-masters.masters-kind-localagent.delete')) {
+                    $buttons .= '<form action="'.route('merchandising-masters.masters-kind-localagent.destroy', $row->id).'" method="POST" class="in delete-form">'
                     .csrf_field().method_field('DELETE')
                     .'<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
                     .'</form>';
+                }
 
-                return $editBtn.$statusBtn.$deleteBtn;
+                return $buttons;
             })
             ->rawColumns(['action'])
             ->make(true);

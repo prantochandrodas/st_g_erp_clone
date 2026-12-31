@@ -40,7 +40,9 @@ class UserController extends Controller
         ]);
         [$data, $lines] = $this->validated($request);
         $data['password'] ??= 'changeme';
-        User::create($data + ['username' => $extra['user']])->lines()->sync($lines);
+        $user = User::create($data + ['username' => $extra['user']]);
+        $user->lines()->sync($lines);
+        $user->syncRoles([Role::find($data['role_id'])]);
 
         return ['users' => $this->rows()];
     }
@@ -55,6 +57,7 @@ class UserController extends Controller
         }
         $user->update($data);
         $user->lines()->sync($lines);
+        $user->syncRoles([Role::find($data['role_id'])]);
 
         return ['users' => $this->rows()];
     }

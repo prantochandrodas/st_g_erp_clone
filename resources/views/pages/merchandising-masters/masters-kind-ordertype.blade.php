@@ -6,59 +6,62 @@
 @section('page')
     @include('partials.masters-tabs')
 
-    @php($page = 'Merchandising-Masters/masters-kind-ordertype')
-    @php($canEdit = auth()->user()->canScreen(screen_for($page), 'edit'))
-
-    @if ($canEdit)
+    @can('merchandising-masters.masters-kind-ordertype.create')
         <section class="md-card md-toolbar">
             <button type="button" id="openOrderTypeModal">Add Order Type</button>
         </section>
+    @endcan
 
-        <dialog class="md-dialog" id="orderTypeModal" aria-labelledby="orderTypeModalTitle">
-            <div class="md-dialog-head">
-                <h5 id="orderTypeModalTitle">Add Order Type</h5>
-                <button type="button" class="close-modal" aria-label="Close">&times;</button>
+    <dialog class="md-dialog" id="orderTypeModal" aria-labelledby="orderTypeModalTitle">
+        <div class="md-dialog-head">
+            <h5 id="orderTypeModalTitle">Add Order Type</h5>
+            <button type="button" class="close-modal" aria-label="Close">&times;</button>
+        </div>
+
+        <form id="orderTypeForm" method="post" class="md-form"
+            action="{{ route('merchandising-masters.masters-kind-ordertype.store') }}">
+            @csrf
+            <input type="hidden" name="_method" id="formMethod" value="POST">
+
+            <label>Type No *
+                <input type="text" name="no" id="field_no" required>
+            </label>
+
+            <label>Order Type *
+                <input type="text" name="name" id="field_name" required>
+            </label>
+
+            <label>Active
+                <select name="is_active" id="field_is_active">
+                    <option value="1">Yes</option>
+                    <option value="0">No</option>
+                </select>
+            </label>
+
+            <p id="formMsg" role="alert" class="md-form-error" hidden></p>
+
+            <div class="md-form-actions">
+                <button type="submit" id="submitBtn" data-no-busy="1">Add</button>
+                <button type="button" class="close-modal md-cancel">Cancel</button>
             </div>
+        </form>
+    </dialog>
 
-            <form id="orderTypeForm" method="post" class="md-form"
-                action="{{ route('merchandising-masters.masters-kind-ordertype.store') }}">
-                @csrf
-                <input type="hidden" name="_method" id="formMethod" value="POST">
-
-                <label>Type No *
-                    <input type="text" name="no" id="field_no" required>
-                </label>
-
-                <label>Order Type *
-                    <input type="text" name="name" id="field_name" required>
-                </label>
-
-                <label>Active
-                    <select name="is_active" id="field_is_active">
-                        <option value="1">Yes</option>
-                        <option value="0">No</option>
-                    </select>
-                </label>
-
-                <p id="formMsg" role="alert" class="md-form-error" hidden></p>
-
-                <div class="md-form-actions">
-                    <button type="submit" id="submitBtn" data-no-busy="1">Add</button>
-                    <button type="button" class="close-modal md-cancel">Cancel</button>
-                </div>
-            </form>
-        </dialog>
-
+    @canany(['merchandising-masters.masters-kind-ordertype.template', 'merchandising-masters.masters-kind-ordertype.import'])
         <section class="md-card">
-            <a class="md-btn" href="{{ route('merchandising-masters.masters-kind-ordertype.template') }}">Download template</a>
-            <form method="post" action="{{ route('merchandising-masters.masters-kind-ordertype.import') }}"
-                enctype="multipart/form-data" class="in">
-                @csrf
-                <input type="file" name="file" accept=".csv" required style="width:auto">
-                <button>Import CSV</button>
-            </form>
+            @can('merchandising-masters.masters-kind-ordertype.template')
+                <a class="md-btn" href="{{ route('merchandising-masters.masters-kind-ordertype.template') }}">Download template</a>
+            @endcan
+            @can('merchandising-masters.masters-kind-ordertype.import')
+                <form method="post" action="{{ route('merchandising-masters.masters-kind-ordertype.import') }}"
+                    enctype="multipart/form-data" class="in">
+                    @csrf
+                    <input type="file" name="file" accept=".csv" required style="width:auto">
+                    <button>Import CSV</button>
+                </form>
+            @endcan
         </section>
-    @endif
+    @endcanany
 
     <section class="md-card">
         <table id="orderTypeTable" style="width:100%">
@@ -90,10 +93,19 @@
             var table = $('#orderTypeTable').DataTable({
                 processing: true,
                 serverSide: true,
+                order: [],
                 pageLength: 20,
                 ajax: '{{ route('merchandising-masters.masters-kind-ordertype.getdata') }}',
                 columns: [
-                    { data: 'id', name: 'id' },
+                    {
+                        data: null,
+                        name: 'id',
+                        render: function(data, type, row, meta) {
+                            return meta.row + meta.settings._iDisplayStart + 1;
+                        },
+                        orderable: false,
+                        searchable: false
+                    },
                     { data: 'no', name: 'no' },
                     { data: 'name', name: 'name' },
                     { data: 'is_active', name: 'is_active', searchable: false },

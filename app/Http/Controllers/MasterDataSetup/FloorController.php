@@ -4,160 +4,176 @@ namespace App\Http\Controllers\MasterDataSetup;
 
 use App\Http\Controllers\Controller;
 use App\Models\Floor;
-use Illuminate\Database\QueryException;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Yajra\DataTables\Facades\DataTables;
 
-class FloorController extends Controller
+class FloorController extends Controller implements HasMiddleware
 {
-    private const DEFINITION = [
-        'table' => 'floors',
-        'model' => 'Floor',
-        'title' => 'Floor',
-        'children' => [
-            0 => [
-                0 => 'lines',
-                1 => 'floor_id',
-            ],
-        ],
-        'fields' => [
-            'factory_id' => [
-                'label' => 'Factory',
-                'type' => 'select',
-                'required' => true,
-                'options' => 'factories',
-            ],
-            'code' => [
-                'label' => 'Code',
-                'type' => 'text',
-                'required' => true,
-                'options' => null,
-            ],
-            'name' => [
-                'label' => 'Name',
-                'type' => 'text',
-                'required' => true,
-                'options' => null,
-            ],
-            'sort' => [
-                'label' => 'Sort',
-                'type' => 'number',
-                'required' => false,
-                'options' => null,
-            ],
-        ],
-    ];
-
-    public function index(Request $request): View
+    public static function middleware(): array
     {
-        $page = 'Master-Data-Setup/masters-kind-floor';
-        $def = self::DEFINITION;
-        $q = trim((string) $request->query('q', ''));
-
-        $rows = Floor::query()
-            ->when($q !== '', function ($query) use ($q): void {
-                $query->where(function ($search) use ($q): void {
-                    $search->where('code', 'like', "%{$q}%");
-                    $search->orWhere('name', 'like', "%{$q}%");
-                });
-            })
-            ->orderBy('id')
-            ->paginate(20)
-            ->withQueryString();
-
-        $options = [
-            'factory_id' => DB::table('factories')->orderBy('name')->pluck('name', 'id')->all(),
+        return [
+            'auth',
+            new Middleware('permission:master-data-setup.masters-kind-floor.view', only: ['index', 'getdata']),
+            new Middleware('permission:master-data-setup.masters-kind-floor.create', only: ['store']),
+            new Middleware('permission:master-data-setup.masters-kind-floor.edit', only: ['edit', 'update']),
+            new Middleware('permission:master-data-setup.masters-kind-floor.delete', only: ['distroy']),
+            new Middleware('permission:master-data-setup.masters-kind-floor.template', only: ['template']),
+            new Middleware('permission:master-data-setup.masters-kind-floor.import', only: ['import']),
         ];
-
-        $edit = $request->query('edit') ? Floor::find($request->query('edit')) : null;
-
-        return view('pages.master-data-setup.masters-kind-floor', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
     }
 
-    public function floorMain(Request $request): View
+    public function index()
     {
-        $page = 'Master-Data-Setup/masters-kind-floor';
-        $def = self::DEFINITION;
-        $q = trim((string) $request->query('q', ''));
-
-        $rows = Floor::query()
-            ->when($q !== '', function ($query) use ($q): void {
-                $query->where(function ($search) use ($q): void {
-                    $search->where('code', 'like', "%{$q}%");
-                    $search->orWhere('name', 'like', "%{$q}%");
-                });
-            })
-            ->orderBy('id')
-            ->paginate(20)
-            ->withQueryString();
-
-        $options = [
-            'factory_id' => DB::table('factories')->orderBy('name')->pluck('name', 'id')->all(),
-        ];
-
-        $edit = $request->query('edit') ? Floor::find($request->query('edit')) : null;
-
-        return view('pages.master-data-setup.floor-main', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
+        return view('pages.master-data-setup.masters-kind-floor', $this->options());
     }
 
-    public function store(Request $request): RedirectResponse
+    public function getdata(Request $request)
     {
-        Floor::create($this->validated($request->all()));
+        if ($request->ajax()) {
+            $factories = DB::table('factories')->pluck('name', 'id');
 
-        return back()->with('ok', 'Saved.');
+            return DataTables::of(Floor::query()->orderByDesc('id'))
+                ->editColumn('factory_id', function ($row) use ($factories) {
+                    return $factories[$row->factory_id] ?? '—';
+                })
+                ->addColumn('action', function ($row) {
+                    $user = auth()->user();
+                    $buttons = '';
+
+                    if ($user->can('master-data-setup.masters-kind-floor.edit')) {
+                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+                    }
+
+                    if ($user->can('master-data-setup.masters-kind-floor.delete')) {
+                        $buttons .= '<form action="' . route('master-data-setup.masters-kind-floor.distroy', $row->id) . '" method="POST" class="in delete-form">'
+                            . csrf_field() . method_field('DELETE')
+                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
+                            . '</form>';
+                    }
+
+                    return $buttons;
+                })
+                ->rawColumns(['action'])
+                ->make(true);
+        }
     }
 
-    public function update(Request $request): RedirectResponse
+    public function store(Request $request)
     {
-        $row = Floor::findOrFail($request->route('id'));
-        $row->update($this->validated($request->all(), $row->id));
+        $request->validate([
+            'factory_id' => 'required|exists:factories,id',
+            'code' => ['required', 'string', 'max:255', Rule::unique('floors', 'code')->where('factory_id', $request->factory_id)],
+            'name' => 'required|string|max:255',
+            'sort' => 'nullable|numeric',
+        ]);
 
-        return redirect($request->route('back'))->with('ok', 'Changes saved.');
+        try {
+            DB::beginTransaction();
+
+            Floor::create([
+                'factory_id' => $request->factory_id,
+                'code' => $request->code,
+                'name' => $request->name,
+                'sort' => $request->sort,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'Floor Created Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
     }
 
-    public function destroy(Request $request): RedirectResponse
+    public function edit($id)
     {
-        $row = Floor::findOrFail($request->route('id'));
+        $edit = Floor::findOrFail($id);
 
-        if (DB::table('lines')->where('floor_id', $row->id)->exists()) {
-            return back()->withErrors('Delete kora jabe na: lines table-e eta use hocche.');
+        return view('pages.master-data-setup.floor-form', ['edit' => $edit] + $this->options());
+    }
+
+    public function update(Request $request, $id)
+    {
+        $find = Floor::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'Floor not found!'], 404);
+        }
+
+        $request->validate([
+            'factory_id' => 'required|exists:factories,id',
+            'code' => ['required', 'string', 'max:255', Rule::unique('floors', 'code')->where('factory_id', $request->factory_id)->ignore($find->id)],
+            'name' => 'required|string|max:255',
+            'sort' => 'nullable|numeric',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $find->update([
+                'factory_id' => $request->factory_id,
+                'code' => $request->code,
+                'name' => $request->name,
+                'sort' => $request->sort,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'Floor Updated Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
+    }
+
+    public function distroy($id)
+    {
+        $find = Floor::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'Floor not found!'], 404);
+        }
+
+        if (DB::table('lines')->where('floor_id', $find->id)->exists()) {
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: lines table-e eta use hocche.'], 422);
         }
 
         try {
-            $row->delete();
-        } catch (QueryException) {
-            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
+            $find->delete();
+        } catch (\Exception $e) {
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
         }
 
-        return back()->with('ok', 'Deleted.');
+        return response()->json(['success' => true, 'message' => 'Floor Deleted Successfully!']);
     }
 
-    public function template(Request $request): StreamedResponse
+    public function template()
     {
-        $headers = ['factory_id', 'code', 'name', 'sort'];
-
-        return response()->streamDownload(function () use ($headers): void {
-            echo implode(',', $headers)."\n";
+        return response()->streamDownload(function () {
+            echo "factory_id,code,name,sort\n";
         }, 'floors.csv');
     }
 
-    public function import(Request $request): RedirectResponse
+    public function import(Request $request)
     {
         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
-        $headers = array_map(fn (string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+        $headers = array_map(fn($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
 
-        DB::transaction(function () use ($handle, $headers): void {
+        DB::transaction(function () use ($handle, $headers) {
             $line = 1;
+
             while (($cells = fgetcsv($handle, escape: '')) !== false) {
                 $line++;
+
                 if (count($cells) !== count($headers)) {
                     continue;
                 }
@@ -168,30 +184,32 @@ class FloorController extends Controller
                     $row['factory_id'] = DB::table('factories')->where('name', $row['factory_id'])->value('id') ?? 0;
                 }
 
-                try {
-                    Floor::create($this->validated($row));
-                } catch (ValidationException $exception) {
-                    throw ValidationException::withMessages(['file' => "Line {$line}: ".$exception->getMessage()]);
+                $validator = Validator::make($row, [
+                    'factory_id' => 'required|exists:factories,id',
+                    'code' => ['required', 'string', 'max:255', Rule::unique('floors', 'code')->where('factory_id', $row['factory_id'] ?? null)],
+                    'name' => 'required|string|max:255',
+                    'sort' => 'nullable|numeric',
+                ]);
+
+                if ($validator->fails()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'file' => "Line {$line}: " . $validator->errors()->first(),
+                    ]);
                 }
+
+                Floor::create($validator->validated());
             }
         });
+
         fclose($handle);
 
         return back()->with('ok', 'Imported.');
     }
 
-    private function validated(array $input, ?int $id = null): array
+    private function options(): array
     {
-        return Validator::make($input, [
-            'factory_id' => ['required', Rule::exists('factories', 'id')],
-            'code' => ['required', 'string', 'max:255', Rule::unique('floors', 'code')->where('factory_id', $input['factory_id'] ?? null)->ignore($id)],
-            'name' => ['required', 'string', 'max:255'],
-            'sort' => ['nullable', 'numeric'],
-        ], [], [
-            'factory_id' => 'Factory',
-            'code' => 'Code',
-            'name' => 'Name',
-            'sort' => 'Sort',
-        ])->validate();
+        return [
+            'factories' => DB::table('factories')->orderBy('name')->pluck('name', 'id'),
+        ];
     }
 }

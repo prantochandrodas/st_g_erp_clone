@@ -6,9 +6,11 @@
 @section('page')
     @include('partials.masters-tabs')
 
-    <section class="md-card md-toolbar">
-        <button type="button" id="addAccHolder">Add A/C Holder</button>
-    </section>
+    @can('merchandising-masters.masters-kind-accholder.create')
+        <section class="md-card md-toolbar">
+            <button type="button" id="addAccHolder">Add A/C Holder</button>
+        </section>
+    @endcan
 
     <dialog id="accHolderModal" class="md-dialog">
         <div id="accHolderFormBox">
@@ -56,10 +58,19 @@
             var table = $('#accHolderTable').DataTable({
                 processing: true,
                 serverSide: true,
+                order: [],
                 pageLength: 20,
                 ajax: '{{ route('merchandising-masters.masters-kind-accholder.getdata') }}',
                 columns: [
-                    { data: 'id', name: 'id' },
+                    {
+                        data: null,
+                        name: 'id',
+                        render: function(data, type, row, meta) {
+                            return meta.row + meta.settings._iDisplayStart + 1;
+                        },
+                        orderable: false,
+                        searchable: false
+                    },
                     { data: 'no', name: 'no' },
                     { data: 'name', name: 'name' },
                     { data: 'job_title', name: 'job_title', defaultContent: '' },

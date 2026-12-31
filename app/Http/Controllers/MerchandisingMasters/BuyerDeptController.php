@@ -5,12 +5,29 @@ namespace App\Http\Controllers\MerchandisingMasters;
 use App\Http\Controllers\Controller;
 use App\Models\BuyerDept;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
-class BuyerDeptController extends Controller
+class BuyerDeptController extends Controller implements HasMiddleware
 {
+    public static function middleware(): array
+    {
+        return [
+            'auth',
+            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.view', only: ['index', 'getdata']),
+            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.create', only: ['store']),
+            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.edit', only: ['edit', 'update']),
+            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.status', only: ['statusUpdate']),
+            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.delete', only: ['distroy']),
+            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.template', only: ['template']),
+            new Middleware('permission:merchandising-masters.masters-kind-buyerdept.import', only: ['import']),
+        ];
+    }
+
     public function index()
     {
         return view('pages.merchandising-masters.masters-kind-buyerdept', $this->options());
@@ -21,8 +38,7 @@ class BuyerDeptController extends Controller
         if ($request->ajax()) {
             $pbuyers = DB::table('pbuyers')->pluck('name', 'id');
             $accHolders = DB::table('acc_holders')->pluck('name', 'id');
-
-            return DataTables::of(BuyerDept::query())
+            return DataTables::of(BuyerDept::query()->orderByDesc('id'))
                 ->editColumn('pbuyer_id', function ($row) use ($pbuyers) {
                     return $pbuyers[$row->pbuyer_id] ?? '—';
                 })
@@ -33,17 +49,26 @@ class BuyerDeptController extends Controller
                     return $row->is_active ? 'Yes' : 'No';
                 })
                 ->addColumn('action', function ($row) {
-                    $editBtn = '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+                    $user = auth()->user();
+                    $buttons = '';
 
-                    $statusBtn = '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
-                        . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
+                    if ($user->can('merchandising-masters.masters-kind-buyerdept.edit')) {
+                        $buttons .= '<button type="button" class="edit" data-id="'.$row->id.'">Edit</button> ';
+                    }
 
-                    $deleteBtn = '<form action="' . route('merchandising-masters.masters-kind-buyerdept.distroy', $row->id) . '" method="POST" class="in delete-form">
-                        ' . csrf_field() . method_field('DELETE') . '
+                    if ($user->can('merchandising-masters.masters-kind-buyerdept.status')) {
+                        $buttons .= '<button type="button" class="status-toggle" data-id="'.$row->id.'">'
+                            .($row->is_active ? 'Deactivate' : 'Activate').'</button> ';
+                    }
+
+                    if ($user->can('merchandising-masters.masters-kind-buyerdept.delete')) {
+                        $buttons .= '<form action="'.route('merchandising-masters.masters-kind-buyerdept.distroy', $row->id).'" method="POST" class="in delete-form">
+                        '.csrf_field().method_field('DELETE').'
                         <button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>
                     </form>';
+                    }
 
-                    return $editBtn . $statusBtn . $deleteBtn;
+                    return $buttons;
                 })
                 ->rawColumns(['action'])
                 ->make(true);
@@ -74,10 +99,12 @@ class BuyerDeptController extends Controller
             ]);
 
             DB::commit();
+
             return response()->json(['success' => true, 'message' => 'Buyer Department Created Successfully!']);
         } catch (\Exception $e) {
             DB::rollBack();
             report($e);
+
             return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
         }
     }
@@ -119,10 +146,12 @@ class BuyerDeptController extends Controller
             ]);
 
             DB::commit();
+
             return response()->json(['success' => true, 'message' => 'Buyer Department Updated Successfully!']);
         } catch (\Exception $e) {
             DB::rollBack();
             report($e);
+
             return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
         }
     }
@@ -152,6 +181,7 @@ class BuyerDeptController extends Controller
             $find->delete();
         } catch (\Exception $e) {
             report($e);
+
             return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
         }
 
@@ -170,7 +200,7 @@ class BuyerDeptController extends Controller
         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
-        $headers = array_map(fn($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+        $headers = array_map(fn ($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
 
         DB::transaction(function () use ($handle, $headers) {
             $line = 1;
@@ -202,8 +232,8 @@ class BuyerDeptController extends Controller
                 ]);
 
                 if ($validator->fails()) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        'file' => "Line {$line}: " . $validator->errors()->first(),
+                    throw ValidationException::withMessages([
+                        'file' => "Line {$line}: ".$validator->errors()->first(),
                     ]);
                 }
 

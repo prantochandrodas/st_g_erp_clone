@@ -6,67 +6,70 @@
 @section('page')
     @include('partials.masters-tabs')
 
-    @php($page = 'Merchandising-Masters/masters-kind-currency')
-    @php($canEdit = auth()->user()->canScreen(screen_for($page), 'edit'))
-
-    @if ($canEdit)
+    @can('merchandising-masters.masters-kind-currency.create')
         <section class="md-card md-toolbar">
             <button type="button" id="openCurrencyModal">Add Currency</button>
         </section>
+    @endcan
 
-        <dialog class="md-dialog" id="currencyModal" aria-labelledby="currencyModalTitle">
-            <div class="md-dialog-head">
-                <h5 id="currencyModalTitle">Add Currency</h5>
-                <button type="button" class="close-modal" aria-label="Close">&times;</button>
+    <dialog class="md-dialog" id="currencyModal" aria-labelledby="currencyModalTitle">
+        <div class="md-dialog-head">
+            <h5 id="currencyModalTitle">Add Currency</h5>
+            <button type="button" class="close-modal" aria-label="Close">&times;</button>
+        </div>
+
+        <form id="currencyForm" method="post" class="md-form"
+            action="{{ route('merchandising-masters.masters-kind-currency.store') }}">
+            @csrf
+            <input type="hidden" name="_method" id="formMethod" value="POST">
+
+            <label>Currency No *
+                <input type="text" name="no" id="field_no" required>
+            </label>
+
+            <label>Currency *
+                <input type="text" name="name" id="field_name" required>
+            </label>
+
+            <label>ISO
+                <input type="text" name="iso" id="field_iso">
+            </label>
+
+            <label>Rate
+                <input type="number" step="any" name="rate" id="field_rate">
+            </label>
+
+            <label>Active
+                <select name="is_active" id="field_is_active">
+                    <option value="1">Yes</option>
+                    <option value="0">No</option>
+                </select>
+            </label>
+
+            <p id="formMsg" role="alert" class="md-form-error" hidden></p>
+
+            <div class="md-form-actions">
+                <button type="submit" id="submitBtn" data-no-busy="1">Add</button>
+                <button type="button" class="close-modal md-cancel">Cancel</button>
             </div>
+        </form>
+    </dialog>
 
-            <form id="currencyForm" method="post" class="md-form"
-                action="{{ route('merchandising-masters.masters-kind-currency.store') }}">
-                @csrf
-                <input type="hidden" name="_method" id="formMethod" value="POST">
-
-                <label>Currency No *
-                    <input type="text" name="no" id="field_no" required>
-                </label>
-
-                <label>Currency *
-                    <input type="text" name="name" id="field_name" required>
-                </label>
-
-                <label>ISO
-                    <input type="text" name="iso" id="field_iso">
-                </label>
-
-                <label>Rate
-                    <input type="number" step="any" name="rate" id="field_rate">
-                </label>
-
-                <label>Active
-                    <select name="is_active" id="field_is_active">
-                        <option value="1">Yes</option>
-                        <option value="0">No</option>
-                    </select>
-                </label>
-
-                <p id="formMsg" role="alert" class="md-form-error" hidden></p>
-
-                <div class="md-form-actions">
-                    <button type="submit" id="submitBtn" data-no-busy="1">Add</button>
-                    <button type="button" class="close-modal md-cancel">Cancel</button>
-                </div>
-            </form>
-        </dialog>
-
+    @canany(['merchandising-masters.masters-kind-currency.template', 'merchandising-masters.masters-kind-currency.import'])
         <section class="md-card">
-            <a class="md-btn" href="{{ route('merchandising-masters.masters-kind-currency.template') }}">Download template</a>
-            <form method="post" action="{{ route('merchandising-masters.masters-kind-currency.import') }}"
-                enctype="multipart/form-data" class="in">
-                @csrf
-                <input type="file" name="file" accept=".csv" required style="width:auto">
-                <button>Import CSV</button>
-            </form>
+            @can('merchandising-masters.masters-kind-currency.template')
+                <a class="md-btn" href="{{ route('merchandising-masters.masters-kind-currency.template') }}">Download template</a>
+            @endcan
+            @can('merchandising-masters.masters-kind-currency.import')
+                <form method="post" action="{{ route('merchandising-masters.masters-kind-currency.import') }}"
+                    enctype="multipart/form-data" class="in">
+                    @csrf
+                    <input type="file" name="file" accept=".csv" required style="width:auto">
+                    <button>Import CSV</button>
+                </form>
+            @endcan
         </section>
-    @endif
+    @endcanany
 
     <section class="md-card">
         <table id="currencyTable" style="width:100%">
@@ -100,10 +103,19 @@
             var table = $('#currencyTable').DataTable({
                 processing: true,
                 serverSide: true,
+                order: [],
                 pageLength: 20,
                 ajax: '{{ route('merchandising-masters.masters-kind-currency.getdata') }}',
                 columns: [
-                    { data: 'id', name: 'id' },
+                    {
+                        data: null,
+                        name: 'id',
+                        render: function(data, type, row, meta) {
+                            return meta.row + meta.settings._iDisplayStart + 1;
+                        },
+                        orderable: false,
+                        searchable: false
+                    },
                     { data: 'no', name: 'no' },
                     { data: 'name', name: 'name' },
                     { data: 'iso', name: 'iso', defaultContent: '' },

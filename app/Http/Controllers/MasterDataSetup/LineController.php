@@ -4,193 +4,214 @@ namespace App\Http\Controllers\MasterDataSetup;
 
 use App\Http\Controllers\Controller;
 use App\Models\Line;
-use Illuminate\Database\QueryException;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Yajra\DataTables\Facades\DataTables;
 
-class LineController extends Controller
+class LineController extends Controller implements HasMiddleware
 {
-    private const DEFINITION = [
-        'table' => 'lines',
-        'model' => 'Line',
-        'title' => 'Sewing Line',
-        'children' => [
-        ],
-        'fields' => [
-            'floor_id' => [
-                'label' => 'Floor',
-                'type' => 'select',
-                'required' => true,
-                'options' => 'floors',
-            ],
-            'code' => [
-                'label' => 'Line Code',
-                'type' => 'text',
-                'required' => true,
-                'options' => null,
-            ],
-            'name' => [
-                'label' => 'Name',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'type' => [
-                'label' => 'Type',
-                'type' => 'list',
-                'required' => false,
-                'options' => [
-                    0 => 'Manual',
-                    1 => 'Hanger',
-                ],
-            ],
-            'report_sheet' => [
-                'label' => 'Report Sheet',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'production_manager_id' => [
-                'label' => 'Production Manager',
-                'type' => 'select',
-                'required' => false,
-                'options' => 'production_managers',
-            ],
-            'sort' => [
-                'label' => 'Sort',
-                'type' => 'number',
-                'required' => false,
-                'options' => null,
-            ],
-            'is_active' => [
-                'label' => 'Active',
-                'type' => 'bool',
-                'required' => false,
-                'options' => null,
-            ],
-        ],
-    ];
-
-    public function index(Request $request): View
+    public static function middleware(): array
     {
-        $page = 'Master-Data-Setup/masters-kind-line';
-        $def = self::DEFINITION;
-        $q = trim((string) $request->query('q', ''));
-
-        $rows = Line::query()
-            ->when($q !== '', function ($query) use ($q): void {
-                $query->where(function ($search) use ($q): void {
-                    $search->where('code', 'like', "%{$q}%");
-                    $search->orWhere('name', 'like', "%{$q}%");
-                    $search->orWhere('type', 'like', "%{$q}%");
-                    $search->orWhere('report_sheet', 'like', "%{$q}%");
-                });
-            })
-            ->orderBy('id')
-            ->paginate(20)
-            ->withQueryString();
-
-        $options = [
-            'floor_id' => DB::table('floors')->orderBy('name')->pluck('name', 'id')->all(),
-            'type' => [
-                'Manual' => 'Manual',
-                'Hanger' => 'Hanger',
-            ],
-            'production_manager_id' => DB::table('production_managers')->orderBy('name')->pluck('name', 'id')->all(),
+        return [
+            'auth',
+            new Middleware('permission:master-data-setup.masters-kind-line.view', only: ['index', 'getdata']),
+            new Middleware('permission:master-data-setup.masters-kind-line.create', only: ['store']),
+            new Middleware('permission:master-data-setup.masters-kind-line.edit', only: ['edit', 'update']),
+            new Middleware('permission:master-data-setup.masters-kind-line.status', only: ['statusUpdate']),
+            new Middleware('permission:master-data-setup.masters-kind-line.delete', only: ['distroy']),
+            new Middleware('permission:master-data-setup.masters-kind-line.template', only: ['template']),
+            new Middleware('permission:master-data-setup.masters-kind-line.import', only: ['import']),
         ];
-
-        $edit = $request->query('edit') ? Line::find($request->query('edit')) : null;
-
-        return view('pages.master-data-setup.masters-kind-line', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
     }
 
-    public function lineMain(Request $request): View
+    public function index()
     {
-        $page = 'Master-Data-Setup/masters-kind-line';
-        $def = self::DEFINITION;
-        $q = trim((string) $request->query('q', ''));
-
-        $rows = Line::query()
-            ->when($q !== '', function ($query) use ($q): void {
-                $query->where(function ($search) use ($q): void {
-                    $search->where('code', 'like', "%{$q}%");
-                    $search->orWhere('name', 'like', "%{$q}%");
-                    $search->orWhere('type', 'like', "%{$q}%");
-                    $search->orWhere('report_sheet', 'like', "%{$q}%");
-                });
-            })
-            ->orderBy('id')
-            ->paginate(20)
-            ->withQueryString();
-
-        $options = [
-            'floor_id' => DB::table('floors')->orderBy('name')->pluck('name', 'id')->all(),
-            'type' => [
-                'Manual' => 'Manual',
-                'Hanger' => 'Hanger',
-            ],
-            'production_manager_id' => DB::table('production_managers')->orderBy('name')->pluck('name', 'id')->all(),
-        ];
-
-        $edit = $request->query('edit') ? Line::find($request->query('edit')) : null;
-
-        return view('pages.master-data-setup.line-main', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
+        return view('pages.master-data-setup.masters-kind-line', $this->options());
     }
 
-    public function store(Request $request): RedirectResponse
+    public function getdata(Request $request)
     {
-        Line::create($this->validated($request->all()));
+        if ($request->ajax()) {
+            $floors = DB::table('floors')->pluck('name', 'id');
+            $productionManagers = DB::table('production_managers')->pluck('name', 'id');
 
-        return back()->with('ok', 'Saved.');
+            return DataTables::of(Line::query()->orderByDesc('id'))
+                ->editColumn('floor_id', function ($row) use ($floors) {
+                    return $floors[$row->floor_id] ?? '—';
+                })
+                ->editColumn('production_manager_id', function ($row) use ($productionManagers) {
+                    return $productionManagers[$row->production_manager_id] ?? '—';
+                })
+                ->editColumn('is_active', function ($row) {
+                    return $row->is_active ? 'Yes' : 'No';
+                })
+                ->addColumn('action', function ($row) {
+                    $user = auth()->user();
+                    $buttons = '';
+
+                    if ($user->can('master-data-setup.masters-kind-line.edit')) {
+                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+                    }
+
+                    if ($user->can('master-data-setup.masters-kind-line.status')) {
+                        $buttons .= '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
+                            . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
+                    }
+
+                    if ($user->can('master-data-setup.masters-kind-line.delete')) {
+                        $buttons .= '<form action="' . route('master-data-setup.masters-kind-line.distroy', $row->id) . '" method="POST" class="in delete-form">'
+                            . csrf_field() . method_field('DELETE')
+                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
+                            . '</form>';
+                    }
+
+                    return $buttons;
+                })
+                ->rawColumns(['action'])
+                ->make(true);
+        }
     }
 
-    public function update(Request $request): RedirectResponse
+    public function store(Request $request)
     {
-        $row = Line::findOrFail($request->route('id'));
-        $row->update($this->validated($request->all(), $row->id));
-
-        return redirect($request->route('back'))->with('ok', 'Changes saved.');
-    }
-
-    public function destroy(Request $request): RedirectResponse
-    {
-        $row = Line::findOrFail($request->route('id'));
+        $request->validate([
+            'floor_id' => 'required|exists:floors,id',
+            'code' => ['required', 'string', 'max:255', Rule::unique('lines', 'code')->where('floor_id', $request->floor_id)],
+            'name' => 'nullable|string|max:255',
+            'type' => 'nullable|in:Manual,Hanger',
+            'report_sheet' => 'nullable|string|max:255',
+            'production_manager_id' => 'nullable|exists:production_managers,id',
+            'sort' => 'nullable|numeric',
+            'is_active' => 'nullable|boolean',
+        ]);
 
         try {
-            $row->delete();
-        } catch (QueryException) {
-            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
-        }
+            DB::beginTransaction();
 
-        return back()->with('ok', 'Deleted.');
+            Line::create([
+                'floor_id' => $request->floor_id,
+                'code' => $request->code,
+                'name' => $request->name,
+                'type' => $request->type,
+                'report_sheet' => $request->report_sheet,
+                'production_manager_id' => $request->production_manager_id,
+                'sort' => $request->sort,
+                'is_active' => $request->is_active ?? 1,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'Sewing Line Created Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
     }
 
-    public function template(Request $request): StreamedResponse
+    public function edit($id)
     {
-        $headers = ['floor_id', 'code', 'name', 'type', 'report_sheet', 'production_manager_id', 'sort', 'is_active'];
+        $edit = Line::findOrFail($id);
 
-        return response()->streamDownload(function () use ($headers): void {
-            echo implode(',', $headers)."\n";
+        return view('pages.master-data-setup.line-form', ['edit' => $edit] + $this->options());
+    }
+
+    public function update(Request $request, $id)
+    {
+        $find = Line::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'Sewing Line not found!'], 404);
+        }
+
+        $request->validate([
+            'floor_id' => 'required|exists:floors,id',
+            'code' => ['required', 'string', 'max:255', Rule::unique('lines', 'code')->where('floor_id', $request->floor_id)->ignore($find->id)],
+            'name' => 'nullable|string|max:255',
+            'type' => 'nullable|in:Manual,Hanger',
+            'report_sheet' => 'nullable|string|max:255',
+            'production_manager_id' => 'nullable|exists:production_managers,id',
+            'sort' => 'nullable|numeric',
+            'is_active' => 'nullable|boolean',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $find->update([
+                'floor_id' => $request->floor_id,
+                'code' => $request->code,
+                'name' => $request->name,
+                'type' => $request->type,
+                'report_sheet' => $request->report_sheet,
+                'production_manager_id' => $request->production_manager_id,
+                'sort' => $request->sort,
+                'is_active' => $request->is_active ?? $find->is_active,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'Sewing Line Updated Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
+    }
+
+    public function statusUpdate($id)
+    {
+        $find = Line::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'Sewing Line not found!'], 404);
+        }
+
+        $find->update(['is_active' => ! $find->is_active]);
+
+        return response()->json(['success' => true, 'message' => 'Status Updated Successfully!']);
+    }
+
+    public function distroy($id)
+    {
+        $find = Line::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'Sewing Line not found!'], 404);
+        }
+
+        try {
+            $find->delete();
+        } catch (\Exception $e) {
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Sewing Line Deleted Successfully!']);
+    }
+
+    public function template()
+    {
+        return response()->streamDownload(function () {
+            echo "floor_id,code,name,type,report_sheet,production_manager_id,sort,is_active\n";
         }, 'lines.csv');
     }
 
-    public function import(Request $request): RedirectResponse
+    public function import(Request $request)
     {
         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
-        $headers = array_map(fn (string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+        $headers = array_map(fn($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
 
-        DB::transaction(function () use ($handle, $headers): void {
+        DB::transaction(function () use ($handle, $headers) {
             $line = 1;
+
             while (($cells = fgetcsv($handle, escape: '')) !== false) {
                 $line++;
+
                 if (count($cells) !== count($headers)) {
                     continue;
                 }
@@ -205,41 +226,38 @@ class LineController extends Controller
                     $row['production_manager_id'] = DB::table('production_managers')->where('name', $row['production_manager_id'])->value('id') ?? 0;
                 }
 
-                try {
-                    Line::create($this->validated($row));
-                } catch (ValidationException $exception) {
-                    throw ValidationException::withMessages(['file' => "Line {$line}: ".$exception->getMessage()]);
+                $validator = Validator::make($row, [
+                    'floor_id' => 'required|exists:floors,id',
+                    'code' => ['required', 'string', 'max:255', Rule::unique('lines', 'code')->where('floor_id', $row['floor_id'] ?? null)],
+                    'name' => 'nullable|string|max:255',
+                    'type' => 'nullable|in:Manual,Hanger',
+                    'report_sheet' => 'nullable|string|max:255',
+                    'production_manager_id' => 'nullable|exists:production_managers,id',
+                    'sort' => 'nullable|numeric',
+                    'is_active' => 'nullable|boolean',
+                ]);
+
+                if ($validator->fails()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'file' => "Line {$line}: " . $validator->errors()->first(),
+                    ]);
                 }
+
+                Line::create($validator->validated());
             }
         });
+
         fclose($handle);
 
         return back()->with('ok', 'Imported.');
     }
 
-    private function validated(array $input, ?int $id = null): array
+    private function options(): array
     {
-        return Validator::make($input, [
-            'floor_id' => ['required', Rule::exists('floors', 'id')],
-            'code' => ['required', 'string', 'max:255', Rule::unique('lines', 'code')->where('floor_id', $input['floor_id'] ?? null)->ignore($id)],
-            'name' => ['nullable', 'string', 'max:255'],
-            'type' => ['nullable', Rule::in([
-                0 => 'Manual',
-                1 => 'Hanger',
-            ])],
-            'report_sheet' => ['nullable', 'string', 'max:255'],
-            'production_manager_id' => ['nullable', Rule::exists('production_managers', 'id')],
-            'sort' => ['nullable', 'numeric'],
-            'is_active' => ['nullable', 'boolean'],
-        ], [], [
-            'floor_id' => 'Floor',
-            'code' => 'Line Code',
-            'name' => 'Name',
-            'type' => 'Type',
-            'report_sheet' => 'Report Sheet',
-            'production_manager_id' => 'Production Manager',
-            'sort' => 'Sort',
-            'is_active' => 'Active',
-        ])->validate();
+        return [
+            'floors' => DB::table('floors')->orderBy('name')->pluck('name', 'id'),
+            'types' => ['Manual' => 'Manual', 'Hanger' => 'Hanger'],
+            'productionManagers' => DB::table('production_managers')->orderBy('name')->pluck('name', 'id'),
+        ];
     }
 }

@@ -6,9 +6,11 @@
 @section('page')
     @include('partials.masters-tabs')
 
-    <section class="md-card md-toolbar">
-        <button type="button" id="addWashProcess">Add Wash Process</button>
-    </section>
+    @can('merchandising-masters.masters-kind-washprocess.create')
+        <section class="md-card md-toolbar">
+            <button type="button" id="addWashProcess">Add Wash Process</button>
+        </section>
+    @endcan
 
     <dialog id="washProcessModal" class="md-dialog">
         <div id="washProcessFormBox">
@@ -54,10 +56,19 @@
             var table = $('#washProcessTable').DataTable({
                 processing: true,
                 serverSide: true,
+                order: [],
                 pageLength: 20,
                 ajax: '{{ route('merchandising-masters.masters-kind-washprocess.getdata') }}',
                 columns: [
-                    { data: 'id', name: 'id' },
+                    {
+                        data: null,
+                        name: 'id',
+                        render: function(data, type, row, meta) {
+                            return meta.row + meta.settings._iDisplayStart + 1;
+                        },
+                        orderable: false,
+                        searchable: false
+                    },
                     { data: 'no', name: 'no' },
                     { data: 'name', name: 'name' },
                     { data: 'is_active', name: 'is_active', searchable: false },

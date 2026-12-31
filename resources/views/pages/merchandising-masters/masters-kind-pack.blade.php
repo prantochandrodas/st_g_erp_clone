@@ -6,59 +6,62 @@
 @section('page')
     @include('partials.masters-tabs')
 
-    @php($page = 'Merchandising-Masters/masters-kind-pack')
-    @php($canEdit = auth()->user()->canScreen(screen_for($page), 'edit'))
-
-    @if ($canEdit)
+    @can('merchandising-masters.masters-kind-pack.create')
         <section class="md-card md-toolbar">
             <button type="button" id="openPackModal">Add Pack Type</button>
         </section>
+    @endcan
 
-        <dialog class="md-dialog" id="packModal" aria-labelledby="packModalTitle">
-            <div class="md-dialog-head">
-                <h5 id="packModalTitle">Add Pack Type</h5>
-                <button type="button" class="close-modal" aria-label="Close">&times;</button>
+    <dialog class="md-dialog" id="packModal" aria-labelledby="packModalTitle">
+        <div class="md-dialog-head">
+            <h5 id="packModalTitle">Add Pack Type</h5>
+            <button type="button" class="close-modal" aria-label="Close">&times;</button>
+        </div>
+
+        <form id="packForm" method="post" class="md-form"
+            action="{{ route('merchandising-masters.masters-kind-pack.store') }}">
+            @csrf
+            <input type="hidden" name="_method" id="formMethod" value="POST">
+
+            <label>Pack No *
+                <input type="text" name="no" id="field_no" required>
+            </label>
+
+            <label>Pack Type *
+                <input type="text" name="name" id="field_name" required>
+            </label>
+
+            <label>Active
+                <select name="is_active" id="field_is_active">
+                    <option value="1">Yes</option>
+                    <option value="0">No</option>
+                </select>
+            </label>
+
+            <p id="formMsg" role="alert" class="md-form-error" hidden></p>
+
+            <div class="md-form-actions">
+                <button type="submit" id="submitBtn" data-no-busy="1">Add</button>
+                <button type="button" class="close-modal md-cancel">Cancel</button>
             </div>
+        </form>
+    </dialog>
 
-            <form id="packForm" method="post" class="md-form"
-                action="{{ route('merchandising-masters.masters-kind-pack.store') }}">
-                @csrf
-                <input type="hidden" name="_method" id="formMethod" value="POST">
-
-                <label>Pack No *
-                    <input type="text" name="no" id="field_no" required>
-                </label>
-
-                <label>Pack Type *
-                    <input type="text" name="name" id="field_name" required>
-                </label>
-
-                <label>Active
-                    <select name="is_active" id="field_is_active">
-                        <option value="1">Yes</option>
-                        <option value="0">No</option>
-                    </select>
-                </label>
-
-                <p id="formMsg" role="alert" class="md-form-error" hidden></p>
-
-                <div class="md-form-actions">
-                    <button type="submit" id="submitBtn" data-no-busy="1">Add</button>
-                    <button type="button" class="close-modal md-cancel">Cancel</button>
-                </div>
-            </form>
-        </dialog>
-
+    @canany(['merchandising-masters.masters-kind-pack.template', 'merchandising-masters.masters-kind-pack.import'])
         <section class="md-card">
-            <a class="md-btn" href="{{ route('merchandising-masters.masters-kind-pack.template') }}">Download template</a>
-            <form method="post" action="{{ route('merchandising-masters.masters-kind-pack.import') }}"
-                enctype="multipart/form-data" class="in">
-                @csrf
-                <input type="file" name="file" accept=".csv" required style="width:auto">
-                <button>Import CSV</button>
-            </form>
+            @can('merchandising-masters.masters-kind-pack.template')
+                <a class="md-btn" href="{{ route('merchandising-masters.masters-kind-pack.template') }}">Download template</a>
+            @endcan
+            @can('merchandising-masters.masters-kind-pack.import')
+                <form method="post" action="{{ route('merchandising-masters.masters-kind-pack.import') }}"
+                    enctype="multipart/form-data" class="in">
+                    @csrf
+                    <input type="file" name="file" accept=".csv" required style="width:auto">
+                    <button>Import CSV</button>
+                </form>
+            @endcan
         </section>
-    @endif
+    @endcanany
 
     <section class="md-card">
         <table id="packTable" style="width:100%">
@@ -90,14 +93,37 @@
             var table = $('#packTable').DataTable({
                 processing: true,
                 serverSide: true,
+                order: [],
                 pageLength: 20,
                 ajax: '{{ route('merchandising-masters.masters-kind-pack.getdata') }}',
-                columns: [
-                    { data: 'id', name: 'id' },
-                    { data: 'no', name: 'no' },
-                    { data: 'name', name: 'name' },
-                    { data: 'is_active', name: 'is_active', searchable: false },
-                    { data: 'action', name: 'action', orderable: false, searchable: false }
+                columns: [{
+                        data: null,
+                        name: 'id',
+                        render: function(data, type, row, meta) {
+                            return meta.row + meta.settings._iDisplayStart + 1;
+                        },
+                        orderable: false,
+                        searchable: false
+                    },
+                    {
+                        data: 'no',
+                        name: 'no'
+                    },
+                    {
+                        data: 'name',
+                        name: 'name'
+                    },
+                    {
+                        data: 'is_active',
+                        name: 'is_active',
+                        searchable: false
+                    },
+                    {
+                        data: 'action',
+                        name: 'action',
+                        orderable: false,
+                        searchable: false
+                    }
                 ]
             });
 
@@ -185,7 +211,8 @@
                     dataType: 'json',
                     success: function(response) {
                         var row = response.data;
-                        form.setAttribute('action', updateUrlTemplate.replace('__ID__', row.id));
+                        form.setAttribute('action', updateUrlTemplate.replace('__ID__', row
+                        .id));
                         $('#formMethod').val('PUT');
                         $('#field_no').val(row.no || '');
                         $('#field_name').val(row.name || '');
@@ -205,7 +232,9 @@
                 $.ajax({
                     url: statusUrlTemplate.replace('__ID__', id),
                     type: 'PUT',
-                    data: { _token: token },
+                    data: {
+                        _token: token
+                    },
                     dataType: 'json',
                     success: function(response) {
                         table.ajax.reload(null, false);

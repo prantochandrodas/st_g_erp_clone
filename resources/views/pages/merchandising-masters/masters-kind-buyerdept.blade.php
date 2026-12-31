@@ -6,9 +6,11 @@
 @section('page')
     @include('partials.masters-tabs')
 
-    <section class="md-card md-toolbar">
-        <button type="button" id="addBuyerDept">Add Buyer Department</button>
-    </section>
+    @can('merchandising-masters.masters-kind-buyerdept.create')
+        <section class="md-card md-toolbar">
+            <button type="button" id="addBuyerDept">Add Buyer Department</button>
+        </section>
+    @endcan
 
     <dialog id="buyerDeptModal" class="md-dialog">
         <div id="buyerDeptFormBox">
@@ -57,10 +59,19 @@
             var table = $('#buyerDeptTable').DataTable({
                 processing: true,
                 serverSide: true,
+                order: [],
                 pageLength: 20,
                 ajax: '{{ route('merchandising-masters.masters-kind-buyerdept.getdata') }}',
                 columns: [
-                    { data: 'id', name: 'id' },
+                    {
+                        data: null,
+                        name: 'id',
+                        render: function(data, type, row, meta) {
+                            return meta.row + meta.settings._iDisplayStart + 1;
+                        },
+                        orderable: false,
+                        searchable: false
+                    },
                     { data: 'pbuyer_id', name: 'pbuyer_id', orderable: false, searchable: false },
                     { data: 'no', name: 'no' },
                     { data: 'name', name: 'name' },

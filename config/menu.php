@@ -371,5 +371,17 @@ return [
                 ['url' => 'Admin-Panel/databank-index', 'label' => 'Data Archive', 'icon' => 'fa-solid fa-box-archive'],
             ],
         ],
+        [
+            'label' => 'System Settings', 'icon' => 'fa-solid fa-gears', 'color' => '#93c5fd',
+            'links' => [
+                ['url' => 'System-Settings/item-category', 'label' => 'Item Category', 'icon' => 'fa-solid fa-layer-group'],
+                ['url' => 'System-Settings/garment-type', 'label' => 'Garment Type', 'icon' => 'fa-solid fa-shirt'],
+                ['url' => 'System-Settings/fabric-type', 'label' => 'Fabric Type', 'icon' => 'fa-solid fa-scroll'],
+                ['url' => 'System-Settings/order-type', 'label' => 'Order Type', 'icon' => 'fa-solid fa-tags'],
+                ['url' => 'System-Settings/incoterm-type', 'label' => 'Incoterm Type', 'icon' => 'fa-solid fa-ship'],
+                ['url' => 'System-Settings/unit', 'label' => 'Unit', 'icon' => 'fa-solid fa-scale-balanced'],
+                ['url' => 'System-Settings/order-process', 'label' => 'Order Process', 'icon' => 'fa-solid fa-diagram-project'],
+            ],
+        ],
     ],
 ];

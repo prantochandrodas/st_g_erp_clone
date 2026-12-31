@@ -130,11 +130,22 @@
                 var data = await res.json().catch(function() {
                     return {};
                 });
+                if (res.status === 403 && data.redirect) window.location.href = data.redirect;
                 if (!res.ok) throw new Error(data.message || 'Request failed (' + res.status + ')');
                 return data;
             };
         })();
+
+        // AJAX request-e permission na thakle dashboard-e niye jabe
+        if (window.jQuery) {
+            jQuery(document).ajaxError(function(event, xhr) {
+                if (xhr.status === 403 && xhr.responseJSON && xhr.responseJSON.redirect) {
+                    window.location.href = xhr.responseJSON.redirect;
+                }
+            });
+        }
     </script>
+    @include('partials.permission-alert')
 </body>
 
 </html>

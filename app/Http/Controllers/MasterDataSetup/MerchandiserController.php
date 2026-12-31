@@ -4,208 +4,243 @@ namespace App\Http\Controllers\MasterDataSetup;
 
 use App\Http\Controllers\Controller;
 use App\Models\Merchandiser;
-use Illuminate\Database\QueryException;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Yajra\DataTables\Facades\DataTables;
 
-class MerchandiserController extends Controller
+class MerchandiserController extends Controller implements HasMiddleware
 {
-    private const DEFINITION = [
-        'table' => 'merchandisers',
-        'model' => 'Merchandiser',
-        'title' => 'Merchandiser',
-        'children' => [
-        ],
-        'fields' => [
-            'name' => [
-                'label' => 'Name',
-                'type' => 'text',
-                'required' => true,
-                'options' => null,
-            ],
-            'user_no' => [
-                'label' => 'User No',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'user_name' => [
-                'label' => 'User Name',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'emp_id' => [
-                'label' => 'Emp ID',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'designation' => [
-                'label' => 'Designation',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'department' => [
-                'label' => 'Department',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'acc_holder' => [
-                'label' => 'A/C Holder',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'phone' => [
-                'label' => 'Phone',
-                'type' => 'text',
-                'required' => false,
-                'options' => null,
-            ],
-            'email' => [
-                'label' => 'Email',
-                'type' => 'email',
-                'required' => false,
-                'options' => null,
-            ],
-            'is_active' => [
-                'label' => 'Active',
-                'type' => 'bool',
-                'required' => false,
-                'options' => null,
-            ],
-        ],
-    ];
-
-    public function index(Request $request): View
+    public static function middleware(): array
     {
-        $page = 'Master-Data-Setup/masters-kind-merchandiser';
-        $def = self::DEFINITION;
-        $q = trim((string) $request->query('q', ''));
-
-        $rows = Merchandiser::query()
-            ->when($q !== '', function ($query) use ($q): void {
-                $query->where(function ($search) use ($q): void {
-                    $search->where('name', 'like', "%{$q}%");
-                    $search->orWhere('user_no', 'like', "%{$q}%");
-                    $search->orWhere('user_name', 'like', "%{$q}%");
-                    $search->orWhere('emp_id', 'like', "%{$q}%");
-                    $search->orWhere('designation', 'like', "%{$q}%");
-                    $search->orWhere('department', 'like', "%{$q}%");
-                    $search->orWhere('acc_holder', 'like', "%{$q}%");
-                    $search->orWhere('phone', 'like', "%{$q}%");
-                    $search->orWhere('email', 'like', "%{$q}%");
-                });
-            })
-            ->orderBy('id')
-            ->paginate(20)
-            ->withQueryString();
-
-        $options = [];
-
-        $edit = $request->query('edit') ? Merchandiser::find($request->query('edit')) : null;
-
-        return view('pages.master-data-setup.masters-kind-merchandiser', compact('page', 'def', 'rows', 'options', 'edit', 'q'));
+        return [
+            'auth',
+            new Middleware('permission:master-data-setup.masters-kind-merchandiser.view', only: ['index', 'getdata']),
+            new Middleware('permission:master-data-setup.masters-kind-merchandiser.create', only: ['store']),
+            new Middleware('permission:master-data-setup.masters-kind-merchandiser.edit', only: ['edit', 'update']),
+            new Middleware('permission:master-data-setup.masters-kind-merchandiser.status', only: ['statusUpdate']),
+            new Middleware('permission:master-data-setup.masters-kind-merchandiser.delete', only: ['distroy']),
+            new Middleware('permission:master-data-setup.masters-kind-merchandiser.template', only: ['template']),
+            new Middleware('permission:master-data-setup.masters-kind-merchandiser.import', only: ['import']),
+        ];
     }
 
-    public function store(Request $request): RedirectResponse
+    public function index()
     {
-        Merchandiser::create($this->validated($request->all()));
-
-        return back()->with('ok', 'Saved.');
+        return view('pages.master-data-setup.masters-kind-merchandiser');
     }
 
-    public function update(Request $request): RedirectResponse
+    public function getdata(Request $request)
     {
-        $row = Merchandiser::findOrFail($request->route('id'));
-        $row->update($this->validated($request->all(), $row->id));
+        if ($request->ajax()) {
+            return DataTables::of(Merchandiser::query()->orderByDesc('id'))
+                ->editColumn('is_active', function ($row) {
+                    return $row->is_active ? 'Yes' : 'No';
+                })
+                ->addColumn('action', function ($row) {
+                    $user = auth()->user();
+                    $buttons = '';
 
-        return redirect($request->route('back'))->with('ok', 'Changes saved.');
+                    if ($user->can('master-data-setup.masters-kind-merchandiser.edit')) {
+                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
+                    }
+
+                    if ($user->can('master-data-setup.masters-kind-merchandiser.status')) {
+                        $buttons .= '<button type="button" class="status-toggle" data-id="' . $row->id . '">'
+                            . ($row->is_active ? 'Deactivate' : 'Activate') . '</button> ';
+                    }
+
+                    if ($user->can('master-data-setup.masters-kind-merchandiser.delete')) {
+                        $buttons .= '<form action="' . route('master-data-setup.masters-kind-merchandiser.distroy', $row->id) . '" method="POST" class="in delete-form">'
+                            . csrf_field() . method_field('DELETE')
+                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
+                            . '</form>';
+                    }
+
+                    return $buttons;
+                })
+                ->rawColumns(['action'])
+                ->make(true);
+        }
     }
 
-    public function destroy(Request $request): RedirectResponse
+    public function store(Request $request)
     {
-        $row = Merchandiser::findOrFail($request->route('id'));
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'user_no' => 'nullable|string|max:255',
+            'user_name' => 'nullable|string|max:255',
+            'emp_id' => 'nullable|string|max:255',
+            'designation' => 'nullable|string|max:255',
+            'department' => 'nullable|string|max:255',
+            'acc_holder' => 'nullable|string|max:255',
+            'phone' => 'nullable|string|max:255',
+            'email' => 'nullable|email|max:255',
+            'is_active' => 'nullable|boolean',
+        ]);
 
         try {
-            $row->delete();
-        } catch (QueryException) {
-            return back()->withErrors('Delete kora jabe na: record-ta onno jaygay use hocche.');
-        }
+            DB::beginTransaction();
 
-        return back()->with('ok', 'Deleted.');
+            Merchandiser::create([
+                'name' => $request->name,
+                'user_no' => $request->user_no,
+                'user_name' => $request->user_name,
+                'emp_id' => $request->emp_id,
+                'designation' => $request->designation,
+                'department' => $request->department,
+                'acc_holder' => $request->acc_holder,
+                'phone' => $request->phone,
+                'email' => $request->email,
+                'is_active' => $request->is_active ?? 1,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'Merchandiser Created Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
     }
 
-    public function template(Request $request): StreamedResponse
+    public function edit($id)
     {
-        $headers = ['name', 'user_no', 'user_name', 'emp_id', 'designation', 'department', 'acc_holder', 'phone', 'email', 'is_active'];
+        $edit = Merchandiser::findOrFail($id);
 
-        return response()->streamDownload(function () use ($headers): void {
-            echo implode(',', $headers)."\n";
+        return view('pages.master-data-setup.merchandiser-form', compact('edit'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $find = Merchandiser::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'Merchandiser not found!'], 404);
+        }
+
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'user_no' => 'nullable|string|max:255',
+            'user_name' => 'nullable|string|max:255',
+            'emp_id' => 'nullable|string|max:255',
+            'designation' => 'nullable|string|max:255',
+            'department' => 'nullable|string|max:255',
+            'acc_holder' => 'nullable|string|max:255',
+            'phone' => 'nullable|string|max:255',
+            'email' => 'nullable|email|max:255',
+            'is_active' => 'nullable|boolean',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $find->update([
+                'name' => $request->name,
+                'user_no' => $request->user_no,
+                'user_name' => $request->user_name,
+                'emp_id' => $request->emp_id,
+                'designation' => $request->designation,
+                'department' => $request->department,
+                'acc_holder' => $request->acc_holder,
+                'phone' => $request->phone,
+                'email' => $request->email,
+                'is_active' => $request->is_active ?? $find->is_active,
+            ]);
+
+            DB::commit();
+            return response()->json(['success' => true, 'message' => 'Merchandiser Updated Successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
+        }
+    }
+
+    public function statusUpdate($id)
+    {
+        $find = Merchandiser::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'Merchandiser not found!'], 404);
+        }
+
+        $find->update(['is_active' => ! $find->is_active]);
+
+        return response()->json(['success' => true, 'message' => 'Status Updated Successfully!']);
+    }
+
+    public function distroy($id)
+    {
+        $find = Merchandiser::find($id);
+
+        if (! $find) {
+            return response()->json(['success' => false, 'message' => 'Merchandiser not found!'], 404);
+        }
+
+        try {
+            $find->delete();
+        } catch (\Exception $e) {
+            report($e);
+            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Merchandiser Deleted Successfully!']);
+    }
+
+    public function template()
+    {
+        return response()->streamDownload(function () {
+            echo "name,user_no,user_name,emp_id,designation,department,acc_holder,phone,email,is_active\n";
         }, 'merchandisers.csv');
     }
 
-    public function import(Request $request): RedirectResponse
+    public function import(Request $request)
     {
         $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
-        $headers = array_map(fn (string $heading): string => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
+        $headers = array_map(fn($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
 
-        DB::transaction(function () use ($handle, $headers): void {
+        DB::transaction(function () use ($handle, $headers) {
             $line = 1;
+
             while (($cells = fgetcsv($handle, escape: '')) !== false) {
                 $line++;
+
                 if (count($cells) !== count($headers)) {
                     continue;
                 }
 
                 $row = array_combine($headers, $cells);
 
-                try {
-                    Merchandiser::create($this->validated($row));
-                } catch (ValidationException $exception) {
-                    throw ValidationException::withMessages(['file' => "Line {$line}: ".$exception->getMessage()]);
+                $validator = Validator::make($row, [
+                    'name' => 'required|string|max:255',
+                    'user_no' => 'nullable|string|max:255',
+                    'user_name' => 'nullable|string|max:255',
+                    'emp_id' => 'nullable|string|max:255',
+                    'designation' => 'nullable|string|max:255',
+                    'department' => 'nullable|string|max:255',
+                    'acc_holder' => 'nullable|string|max:255',
+                    'phone' => 'nullable|string|max:255',
+                    'email' => 'nullable|email|max:255',
+                    'is_active' => 'nullable|boolean',
+                ]);
+
+                if ($validator->fails()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'file' => "Line {$line}: " . $validator->errors()->first(),
+                    ]);
                 }
+
+                Merchandiser::create($validator->validated());
             }
         });
+
         fclose($handle);
 
         return back()->with('ok', 'Imported.');
-    }
-
-    private function validated(array $input, ?int $id = null): array
-    {
-        return Validator::make($input, [
-            'name' => ['required', 'string', 'max:255'],
-            'user_no' => ['nullable', 'string', 'max:255'],
-            'user_name' => ['nullable', 'string', 'max:255'],
-            'emp_id' => ['nullable', 'string', 'max:255'],
-            'designation' => ['nullable', 'string', 'max:255'],
-            'department' => ['nullable', 'string', 'max:255'],
-            'acc_holder' => ['nullable', 'string', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:255'],
-            'email' => ['nullable', 'email', 'max:255'],
-            'is_active' => ['nullable', 'boolean'],
-        ], [], [
-            'name' => 'Name',
-            'user_no' => 'User No',
-            'user_name' => 'User Name',
-            'emp_id' => 'Emp ID',
-            'designation' => 'Designation',
-            'department' => 'Department',
-            'acc_holder' => 'A/C Holder',
-            'phone' => 'Phone',
-            'email' => 'Email',
-            'is_active' => 'Active',
-        ])->validate();
     }
 }
