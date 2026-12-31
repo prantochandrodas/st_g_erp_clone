@@ -662,5 +662,13 @@ Route::middleware(['auth', 'screen'])->group(function () {
         Route::get('/order-process/edit/{id}', [\App\Http\Controllers\SystemSettings\OrderProcessController::class, 'edit'])->name('order-process.edit');
         Route::put('/order-process/update/{id}', [\App\Http\Controllers\SystemSettings\OrderProcessController::class, 'update'])->name('order-process.update');
         Route::delete('/order-process/distroy/{id}', [\App\Http\Controllers\SystemSettings\OrderProcessController::class, 'distroy'])->name('order-process.distroy');
+        Route::get('/color', [\App\Http\Controllers\SystemSettings\ColorController::class, 'index'])->name('color.index');
+        Route::get('/color/getdata', [\App\Http\Controllers\SystemSettings\ColorController::class, 'getdata'])->name('color.getdata');
+        Route::get('/color/template', [\App\Http\Controllers\SystemSettings\ColorController::class, 'template'])->name('color.template');
+        Route::post('/color/import', [\App\Http\Controllers\SystemSettings\ColorController::class, 'import'])->name('color.import');
+        Route::post('/color/store', [\App\Http\Controllers\SystemSettings\ColorController::class, 'store'])->name('color.store');
+        Route::get('/color/edit/{id}', [\App\Http\Controllers\SystemSettings\ColorController::class, 'edit'])->name('color.edit');
+        Route::put('/color/update/{id}', [\App\Http\Controllers\SystemSettings\ColorController::class, 'update'])->name('color.update');
+        Route::delete('/color/distroy/{id}', [\App\Http\Controllers\SystemSettings\ColorController::class, 'distroy'])->name('color.distroy');
     });
 });

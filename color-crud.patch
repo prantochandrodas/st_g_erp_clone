@@ -1,15 +1,15 @@
-diff --git a/app/Http/Controllers/SystemSettings/UnitController.php b/app/Http/Controllers/SystemSettings/UnitController.php
+diff --git a/app/Http/Controllers/SystemSettings/ColorController.php b/app/Http/Controllers/SystemSettings/ColorController.php
 new file mode 100644
-index 0000000..fb00daf
+index 0000000..3c71239
 --- /dev/null
-+++ b/app/Http/Controllers/SystemSettings/UnitController.php
-@@ -0,0 +1,194 @@
++++ b/app/Http/Controllers/SystemSettings/ColorController.php
+@@ -0,0 +1,191 @@
 +<?php
 +
 +namespace App\Http\Controllers\SystemSettings;
 +
 +use App\Http\Controllers\Controller;
-+use App\Models\Uom;
++use App\Models\Color;
 +use Illuminate\Http\Request;
 +use Illuminate\Routing\Controllers\HasMiddleware;
 +use Illuminate\Routing\Controllers\Middleware;
@@ -17,43 +17,47 @@ index 0000000..fb00daf
 +use Illuminate\Support\Facades\Validator;
 +use Yajra\DataTables\Facades\DataTables;
 +
-+class UnitController extends Controller implements HasMiddleware
++class ColorController extends Controller implements HasMiddleware
 +{
 +    public static function middleware(): array
 +    {
 +        return [
 +            'auth',
-+            new Middleware('permission:system-settings.unit.view', only: ['index', 'getdata']),
-+            new Middleware('permission:system-settings.unit.create', only: ['store']),
-+            new Middleware('permission:system-settings.unit.edit', only: ['edit', 'update']),
-+            new Middleware('permission:system-settings.unit.delete', only: ['distroy']),
-+            new Middleware('permission:system-settings.unit.template', only: ['template']),
-+            new Middleware('permission:system-settings.unit.import', only: ['import']),
++            new Middleware('permission:system-settings.color.view', only: ['index', 'getdata']),
++            new Middleware('permission:system-settings.color.create', only: ['store']),
++            new Middleware('permission:system-settings.color.edit', only: ['edit', 'update']),
++            new Middleware('permission:system-settings.color.delete', only: ['distroy']),
++            new Middleware('permission:system-settings.color.template', only: ['template']),
++            new Middleware('permission:system-settings.color.import', only: ['import']),
 +        ];
 +    }
 +
 +    public function index()
 +    {
-+        return view('pages.system-settings.unit');
++        return view('pages.system-settings.color');
 +    }
 +
 +    public function getdata(Request $request)
 +    {
 +        if ($request->ajax()) {
-+            return DataTables::of(Uom::query()->orderByDesc('id'))
-+                ->editColumn('is_active', function ($row) {
-+                    return $row->is_active ? 'Yes' : 'No';
++            return DataTables::of(Color::query()->orderByDesc('id'))
++                ->addColumn('preview', function ($row) {
++                    if (! preg_match('/^#([0-9a-f]{3}|[0-9a-f]{6})$/i', $row->code)) {
++                        return '-';
++                    }
++
++                    return '<span style="display:inline-block;width:28px;height:18px;border:1px solid #cbd5e1;border-radius:4px;background:' . $row->code . '"></span>';
 +                })
 +                ->addColumn('action', function ($row) {
 +                    $user = auth()->user();
 +                    $buttons = '';
 +
-+                    if ($user->can('system-settings.unit.edit')) {
++                    if ($user->can('system-settings.color.edit')) {
 +                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
 +                    }
 +
-+                    if ($user->can('system-settings.unit.delete')) {
-+                        $buttons .= '<form action="' . route('system-settings.unit.distroy', $row->id) . '" method="POST" class="in delete-form">'
++                    if ($user->can('system-settings.color.delete')) {
++                        $buttons .= '<form action="' . route('system-settings.color.distroy', $row->id) . '" method="POST" class="in delete-form">'
 +                            . csrf_field() . method_field('DELETE')
 +                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
 +                            . '</form>';
@@ -61,7 +65,7 @@ index 0000000..fb00daf
 +
 +                    return $buttons;
 +                })
-+                ->rawColumns(['action'])
++                ->rawColumns(['preview', 'action'])
 +                ->make(true);
 +        }
 +    }
@@ -69,21 +73,20 @@ index 0000000..fb00daf
 +    public function store(Request $request)
 +    {
 +        $request->validate([
-+            'name' => 'required|string|max:255|unique:uoms,name',
-+            'is_active' => 'nullable|boolean',
++            'name' => 'required|string|max:255|unique:colors,name',
++            'code' => 'required|string|max:50',
 +        ]);
 +
 +        try {
 +            DB::beginTransaction();
 +
-+            Uom::create([
++            Color::create([
 +                'name' => $request->name,
-+                'no' => $this->nextNo(),
-+                'is_active' => $request->is_active ?? 1,
++                'code' => $request->code,
 +            ]);
 +
 +            DB::commit();
-+            return response()->json(['success' => true, 'message' => 'Unit Created Successfully!']);
++            return response()->json(['success' => true, 'message' => 'Color Created Successfully!']);
 +        } catch (\Exception $e) {
 +            DB::rollBack();
 +            report($e);
@@ -93,22 +96,22 @@ index 0000000..fb00daf
 +
 +    public function edit($id)
 +    {
-+        $edit = Uom::findOrFail($id);
++        $edit = Color::findOrFail($id);
 +
-+        return view('pages.system-settings.unit-form', compact('edit'));
++        return view('pages.system-settings.color-form', compact('edit'));
 +    }
 +
 +    public function update(Request $request, $id)
 +    {
-+        $find = Uom::find($id);
++        $find = Color::find($id);
 +
 +        if (! $find) {
-+            return response()->json(['success' => false, 'message' => 'Unit not found!'], 404);
++            return response()->json(['success' => false, 'message' => 'Color not found!'], 404);
 +        }
 +
 +        $request->validate([
-+            'name' => 'required|string|max:255|unique:uoms,name,' . $find->id,
-+            'is_active' => 'nullable|boolean',
++            'name' => 'required|string|max:255|unique:colors,name,' . $find->id,
++            'code' => 'required|string|max:50',
 +        ]);
 +
 +        try {
@@ -116,11 +119,11 @@ index 0000000..fb00daf
 +
 +            $find->update([
 +                'name' => $request->name,
-+                'is_active' => $request->is_active ?? $find->is_active,
++                'code' => $request->code,
 +            ]);
 +
 +            DB::commit();
-+            return response()->json(['success' => true, 'message' => 'Unit Updated Successfully!']);
++            return response()->json(['success' => true, 'message' => 'Color Updated Successfully!']);
 +        } catch (\Exception $e) {
 +            DB::rollBack();
 +            report($e);
@@ -130,10 +133,10 @@ index 0000000..fb00daf
 +
 +    public function distroy($id)
 +    {
-+        $find = Uom::find($id);
++        $find = Color::find($id);
 +
 +        if (! $find) {
-+            return response()->json(['success' => false, 'message' => 'Unit not found!'], 404);
++            return response()->json(['success' => false, 'message' => 'Color not found!'], 404);
 +        }
 +
 +        try {
@@ -143,14 +146,14 @@ index 0000000..fb00daf
 +            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
 +        }
 +
-+        return response()->json(['success' => true, 'message' => 'Unit Deleted Successfully!']);
++        return response()->json(['success' => true, 'message' => 'Color Deleted Successfully!']);
 +    }
 +
 +    public function template()
 +    {
 +        return response()->streamDownload(function () {
-+            echo "name\n";
-+        }, 'uoms.csv');
++            echo "name,code\n";
++        }, 'colors.csv');
 +    }
 +
 +    public function import(Request $request)
@@ -173,8 +176,8 @@ index 0000000..fb00daf
 +                $row = array_combine($headers, $cells);
 +
 +                $validator = Validator::make($row, [
-+                    'name' => 'required|string|max:255|unique:uoms,name',
-+            'is_active' => 'nullable|boolean',
++                    'name' => 'required|string|max:255|unique:colors,name',
++                    'code' => 'required|string|max:50',
 +                ]);
 +
 +                if ($validator->fails()) {
@@ -183,7 +186,7 @@ index 0000000..fb00daf
 +                    ]);
 +                }
 +
-+                Uom::create($validator->validated() + ['no' => $this->nextNo()]);
++                Color::create($validator->validated());
 +            }
 +        });
 +
@@ -191,48 +194,92 @@ index 0000000..fb00daf
 +
 +        return back()->with('ok', 'Imported.');
 +    }
++}
+diff --git a/app/Models/Color.php b/app/Models/Color.php
+new file mode 100644
+index 0000000..352a974
+--- /dev/null
++++ b/app/Models/Color.php
+@@ -0,0 +1,13 @@
++<?php
 +
-+    /** uoms.no required ar unique, tai nijei porer number boshay */
-+    private function nextNo(): string
-+    {
-+        return (string) (Uom::pluck('no')->map(fn ($no) => (int) $no)->max() + 1);
-+    }
++namespace App\Models;
++
++use App\Models\Concerns\TracksUser;
++use Illuminate\Database\Eloquent\Model;
++
++class Color extends Model
++{
++    use TracksUser;
++
++    protected $guarded = [];
 +}
 diff --git a/app/Support/PermissionRegistry.php b/app/Support/PermissionRegistry.php
-index 4c7286d..d177faf 100644
+index 9ead85e..ff86772 100644
 --- a/app/Support/PermissionRegistry.php
 +++ b/app/Support/PermissionRegistry.php
-@@ -83,6 +83,7 @@ class PermissionRegistry
-         'System-Settings/fabric-type' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
-         'System-Settings/order-type' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+@@ -85,6 +85,7 @@ class PermissionRegistry
          'System-Settings/incoterm-type' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
-+        'System-Settings/unit' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+         'System-Settings/unit' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+         'System-Settings/order-process' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
++        'System-Settings/color' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
          'Admin-Panel/settings-index' => ['view', 'create', 'edit', 'delete', 'status'],
          'Admin-Panel/settings-roles-page' => ['view', 'create', 'edit'],
          'Admin-Panel/settings-system' => ['view', 'edit'],
 diff --git a/config/menu.php b/config/menu.php
-index af3e1da..1282a47 100644
+index 3f35cbe..c41fb5e 100644
 --- a/config/menu.php
 +++ b/config/menu.php
-@@ -379,6 +379,7 @@
-                 ['url' => 'System-Settings/fabric-type', 'label' => 'Fabric Type', 'icon' => 'fa-solid fa-scroll'],
-                 ['url' => 'System-Settings/order-type', 'label' => 'Order Type', 'icon' => 'fa-solid fa-tags'],
+@@ -381,6 +381,7 @@
                  ['url' => 'System-Settings/incoterm-type', 'label' => 'Incoterm Type', 'icon' => 'fa-solid fa-ship'],
-+                ['url' => 'System-Settings/unit', 'label' => 'Unit', 'icon' => 'fa-solid fa-scale-balanced'],
+                 ['url' => 'System-Settings/unit', 'label' => 'Unit', 'icon' => 'fa-solid fa-scale-balanced'],
+                 ['url' => 'System-Settings/order-process', 'label' => 'Order Process', 'icon' => 'fa-solid fa-diagram-project'],
++                ['url' => 'System-Settings/color', 'label' => 'Color', 'icon' => 'fa-solid fa-palette'],
              ],
          ],
      ],
-diff --git a/resources/views/pages/system-settings/unit-form.blade.php b/resources/views/pages/system-settings/unit-form.blade.php
+diff --git a/database/migrations/2026_12_31_000004_create_colors_table.php b/database/migrations/2026_12_31_000004_create_colors_table.php
 new file mode 100644
-index 0000000..e9cabfe
+index 0000000..bc89191
 --- /dev/null
-+++ b/resources/views/pages/system-settings/unit-form.blade.php
-@@ -0,0 +1,28 @@
++++ b/database/migrations/2026_12_31_000004_create_colors_table.php
+@@ -0,0 +1,25 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::create('colors', function (Blueprint $table) {
++            $table->id();
++            $table->string('name')->unique();
++            $table->string('code', 50);
++            $table->foreignId('created_by')->nullable()->constrained('users')->nullOnDelete();
++            $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
++            $table->timestamps();
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::dropIfExists('colors');
++    }
++};
+diff --git a/resources/views/pages/system-settings/color-form.blade.php b/resources/views/pages/system-settings/color-form.blade.php
+new file mode 100644
+index 0000000..3022dee
+--- /dev/null
++++ b/resources/views/pages/system-settings/color-form.blade.php
+@@ -0,0 +1,29 @@
 +<div class="md-dialog-head">
-+    <h5>{{ $edit ? 'Edit' : 'Add' }} Unit</h5>
++    <h5>{{ $edit ? 'Edit' : 'Add' }} Color</h5>
 +    <button type="button" class="close-modal" aria-label="Close">&times;</button>
 +</div>
-+<form id="unitForm" method="post" class="md-form" action="/System-Settings/unit/{{ $edit ? 'update/' . $edit->id : 'store' }}">
++<form id="colorForm" method="post" class="md-form" action="/System-Settings/color/{{ $edit ? 'update/' . $edit->id : 'store' }}">
 +    @csrf
 +    @if ($edit)
 +        @method('PUT')
@@ -242,11 +289,12 @@ index 0000000..e9cabfe
 +        <input type="text" name="name" value="{{ $edit?->name }}" required>
 +    </label>
 +
-+    <label>Active
-+        <select name="is_active">
-+            <option value="1" @selected($edit?->is_active ?? true)>Yes</option>
-+            <option value="0" @selected($edit && ! $edit->is_active)>No</option>
-+        </select>
++    <label>Color Code *
++        <input type="text" name="code" id="colorCode" value="{{ $edit?->code }}" placeholder="#FF0000" maxlength="50" required>
++    </label>
++
++    <label>Pick Color
++        <input type="color" id="colorPicker" value="{{ preg_match('/^#[0-9a-f]{6}$/i', $edit?->code ?? '') ? $edit->code : '#000000' }}" style="width:60px;height:36px;padding:2px">
 +    </label>
 +
 +    <p id="formMsg" role="alert" class="md-form-error" hidden></p>
@@ -256,34 +304,34 @@ index 0000000..e9cabfe
 +        <button type="button" class="close-modal md-cancel">Cancel</button>
 +    </div>
 +</form>
-diff --git a/resources/views/pages/system-settings/unit.blade.php b/resources/views/pages/system-settings/unit.blade.php
+diff --git a/resources/views/pages/system-settings/color.blade.php b/resources/views/pages/system-settings/color.blade.php
 new file mode 100644
-index 0000000..d0bb0a4
+index 0000000..308c310
 --- /dev/null
-+++ b/resources/views/pages/system-settings/unit.blade.php
-@@ -0,0 +1,192 @@
++++ b/resources/views/pages/system-settings/color.blade.php
+@@ -0,0 +1,210 @@
 +@extends('layouts.app')
 +
-+@section('title', 'System Settings — Unit · ST G-ERP')
-+@section('heading', 'System Settings — Unit')
++@section('title', 'System Settings — Color · ST G-ERP')
++@section('heading', 'System Settings — Color')
 +
 +@section('page')
-+    @can('system-settings.unit.create')
++    @can('system-settings.color.create')
 +        <section class="md-card md-toolbar">
-+            <button type="button" id="addUnit">Add Unit</button>
++            <button type="button" id="addColor">Add Color</button>
 +        </section>
 +    @endcan
 +
-+    <dialog id="unitModal" class="md-dialog">
-+        <div id="unitFormBox">
-+            @include('pages.system-settings.unit-form', ['edit' => null])
++    <dialog id="colorModal" class="md-dialog">
++        <div id="colorFormBox">
++            @include('pages.system-settings.color-form', ['edit' => null])
 +        </div>
 +    </dialog>
 +
 +    {{-- Download template ar Import CSV apatoto bondho
 +    <section class="md-card">
-+        <a class="md-btn" href="/System-Settings/unit/template">Download template</a>
-+        <form method="post" action="/System-Settings/unit/import" enctype="multipart/form-data"
++        <a class="md-btn" href="/System-Settings/color/template">Download template</a>
++        <form method="post" action="/System-Settings/color/import" enctype="multipart/form-data"
 +            class="in">
 +            @csrf
 +            <input type="file" name="file" accept=".csv" required style="width:auto">
@@ -293,12 +341,13 @@ index 0000000..d0bb0a4
 +    --}}
 +
 +    <section class="md-card">
-+        <table id="unitTable" style="width:100%">
++        <table id="colorTable" style="width:100%">
 +            <thead>
 +                <tr>
 +                    <th>ID</th>
 +                    <th>Name</th>
-+                    <th>Active</th>
++                    <th>Color Code</th>
++                    <th>Preview</th>
 +                    <th>Actions</th>
 +                </tr>
 +            </thead>
@@ -309,16 +358,16 @@ index 0000000..d0bb0a4
 +@push('scripts')
 +    <script>
 +        $(function() {
-+            var baseUrl = '/System-Settings/unit';
++            var baseUrl = '/System-Settings/color';
 +            var token = '{{ csrf_token() }}';
-+            var blankForm = $('#unitFormBox').html();
-+            var modal = document.getElementById('unitModal');
++            var blankForm = $('#colorFormBox').html();
++            var modal = document.getElementById('colorModal');
 +
-+            var table = $('#unitTable').DataTable({
++            var table = $('#colorTable').DataTable({
 +                processing: true,
 +                serverSide: true,
 +                pageLength: 20,
-+                ajax: '{{ route('system-settings.unit.getdata') }}',
++                ajax: '{{ route('system-settings.color.getdata') }}',
 +                columns: [{
 +                        data: null,
 +                        name: 'id',
@@ -333,8 +382,14 @@ index 0000000..d0bb0a4
 +                        defaultContent: ''
 +                    },
 +                    {
-+                        data: 'is_active',
-+                        name: 'is_active',
++                        data: 'code',
++                        name: 'code',
++                        defaultContent: ''
++                    },
++                    {
++                        data: 'preview',
++                        name: 'preview',
++                        orderable: false,
 +                        searchable: false
 +                    },
 +                    {
@@ -370,23 +425,34 @@ index 0000000..d0bb0a4
 +            }
 +
 +            function openModal(html) {
-+                $('#unitFormBox').html(html);
++                $('#colorFormBox').html(html);
 +                modal.showModal();
 +
 +                // dropdown modal er bhitorei rakhte hobe, noyto modal er pichone chole jay
-+                $('#unitFormBox select').select2({
++                $('#colorFormBox select').select2({
 +                    width: '100%',
 +                    dropdownParent: $(modal)
 +                });
 +            }
 +
-+            $('#addUnit').on('click', function() {
++            $('#addColor').on('click', function() {
 +                openModal(blankForm);
 +            });
 +
 +            // label er default click select2 theke focus kere ney
-+            $('#unitModal').on('click', 'label .select2', function(e) {
++            $('#colorModal').on('click', 'label .select2', function(e) {
 +                e.preventDefault();
++            });
++
++            // picker theke color nile code box e boshe, ar hex code likhle picker update hoy
++            $(document).on('input', '#colorPicker', function() {
++                $('#colorCode').val(this.value.toUpperCase());
++            });
++
++            $(document).on('input', '#colorCode', function() {
++                if (/^#[0-9a-f]{6}$/i.test(this.value)) {
++                    $('#colorPicker').val(this.value);
++                }
 +            });
 +
 +            $(document).on('click', '.close-modal', function() {
@@ -394,7 +460,7 @@ index 0000000..d0bb0a4
 +            });
 +
 +            // Add + Update
-+            $(document).on('submit', '#unitForm', function(e) {
++            $(document).on('submit', '#colorForm', function(e) {
 +                e.preventDefault();
 +                $('#formMsg').prop('hidden', true);
 +                var button = $(this).find('[type=submit]').prop('disabled', true);
@@ -455,20 +521,21 @@ index 0000000..d0bb0a4
 +    </script>
 +@endpush
 diff --git a/routes/web.php b/routes/web.php
-index 9efbe42..7d31443 100644
+index 6b28c4d..d3924d9 100644
 --- a/routes/web.php
 +++ b/routes/web.php
-@@ -646,5 +646,13 @@
-         Route::get('/incoterm-type/edit/{id}', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'edit'])->name('incoterm-type.edit');
-         Route::put('/incoterm-type/update/{id}', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'update'])->name('incoterm-type.update');
-         Route::delete('/incoterm-type/distroy/{id}', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'distroy'])->name('incoterm-type.distroy');
-+        Route::get('/unit', [\App\Http\Controllers\SystemSettings\UnitController::class, 'index'])->name('unit.index');
-+        Route::get('/unit/getdata', [\App\Http\Controllers\SystemSettings\UnitController::class, 'getdata'])->name('unit.getdata');
-+        Route::get('/unit/template', [\App\Http\Controllers\SystemSettings\UnitController::class, 'template'])->name('unit.template');
-+        Route::post('/unit/import', [\App\Http\Controllers\SystemSettings\UnitController::class, 'import'])->name('unit.import');
-+        Route::post('/unit/store', [\App\Http\Controllers\SystemSettings\UnitController::class, 'store'])->name('unit.store');
-+        Route::get('/unit/edit/{id}', [\App\Http\Controllers\SystemSettings\UnitController::class, 'edit'])->name('unit.edit');
-+        Route::put('/unit/update/{id}', [\App\Http\Controllers\SystemSettings\UnitController::class, 'update'])->name('unit.update');
-+        Route::delete('/unit/distroy/{id}', [\App\Http\Controllers\SystemSettings\UnitController::class, 'distroy'])->name('unit.distroy');
+@@ -662,5 +662,13 @@
+         Route::get('/order-process/edit/{id}', [\App\Http\Controllers\SystemSettings\OrderProcessController::class, 'edit'])->name('order-process.edit');
+         Route::put('/order-process/update/{id}', [\App\Http\Controllers\SystemSettings\OrderProcessController::class, 'update'])->name('order-process.update');
+         Route::delete('/order-process/distroy/{id}', [\App\Http\Controllers\SystemSettings\OrderProcessController::class, 'distroy'])->name('order-process.distroy');
++        Route::get('/color', [\App\Http\Controllers\SystemSettings\ColorController::class, 'index'])->name('color.index');
++        Route::get('/color/getdata', [\App\Http\Controllers\SystemSettings\ColorController::class, 'getdata'])->name('color.getdata');
++        Route::get('/color/template', [\App\Http\Controllers\SystemSettings\ColorController::class, 'template'])->name('color.template');
++        Route::post('/color/import', [\App\Http\Controllers\SystemSettings\ColorController::class, 'import'])->name('color.import');
++        Route::post('/color/store', [\App\Http\Controllers\SystemSettings\ColorController::class, 'store'])->name('color.store');
++        Route::get('/color/edit/{id}', [\App\Http\Controllers\SystemSettings\ColorController::class, 'edit'])->name('color.edit');
++        Route::put('/color/update/{id}', [\App\Http\Controllers\SystemSettings\ColorController::class, 'update'])->name('color.update');
++        Route::delete('/color/distroy/{id}', [\App\Http\Controllers\SystemSettings\ColorController::class, 'distroy'])->name('color.distroy');
      });
  });
+\ No newline at end of file

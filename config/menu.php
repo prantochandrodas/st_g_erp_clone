@@ -381,6 +381,7 @@ return [
                 ['url' => 'System-Settings/incoterm-type', 'label' => 'Incoterm Type', 'icon' => 'fa-solid fa-ship'],
                 ['url' => 'System-Settings/unit', 'label' => 'Unit', 'icon' => 'fa-solid fa-scale-balanced'],
                 ['url' => 'System-Settings/order-process', 'label' => 'Order Process', 'icon' => 'fa-solid fa-diagram-project'],
+                ['url' => 'System-Settings/color', 'label' => 'Color', 'icon' => 'fa-solid fa-palette'],
             ],
         ],
     ],
