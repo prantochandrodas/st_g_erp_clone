@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             GmtItemSeeder::class,
             LocalAgentSeeder::class,
             OrderProcessSeeder::class,
+            SettingOrderProcessSeeder::class,
             OrderTypeSeeder::class,
             PackTypeSeeder::class,
             PayTermSeeder::class,

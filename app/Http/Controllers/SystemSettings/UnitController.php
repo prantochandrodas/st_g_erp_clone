@@ -167,7 +167,7 @@ class UnitController extends Controller implements HasMiddleware
 
                 $validator = Validator::make($row, [
                     'name' => 'required|string|max:255|unique:units,name',
-            'is_active' => 'nullable|boolean',
+                    'is_active' => 'nullable|boolean',
                 ]);
 
                 if ($validator->fails()) {
