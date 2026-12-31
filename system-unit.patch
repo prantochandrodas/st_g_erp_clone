@@ -1,0 +1,474 @@
+diff --git a/app/Http/Controllers/SystemSettings/UnitController.php b/app/Http/Controllers/SystemSettings/UnitController.php
+new file mode 100644
+index 0000000..fb00daf
+--- /dev/null
++++ b/app/Http/Controllers/SystemSettings/UnitController.php
+@@ -0,0 +1,194 @@
++<?php
++
++namespace App\Http\Controllers\SystemSettings;
++
++use App\Http\Controllers\Controller;
++use App\Models\Uom;
++use Illuminate\Http\Request;
++use Illuminate\Routing\Controllers\HasMiddleware;
++use Illuminate\Routing\Controllers\Middleware;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Validator;
++use Yajra\DataTables\Facades\DataTables;
++
++class UnitController extends Controller implements HasMiddleware
++{
++    public static function middleware(): array
++    {
++        return [
++            'auth',
++            new Middleware('permission:system-settings.unit.view', only: ['index', 'getdata']),
++            new Middleware('permission:system-settings.unit.create', only: ['store']),
++            new Middleware('permission:system-settings.unit.edit', only: ['edit', 'update']),
++            new Middleware('permission:system-settings.unit.delete', only: ['distroy']),
++            new Middleware('permission:system-settings.unit.template', only: ['template']),
++            new Middleware('permission:system-settings.unit.import', only: ['import']),
++        ];
++    }
++
++    public function index()
++    {
++        return view('pages.system-settings.unit');
++    }
++
++    public function getdata(Request $request)
++    {
++        if ($request->ajax()) {
++            return DataTables::of(Uom::query()->orderByDesc('id'))
++                ->editColumn('is_active', function ($row) {
++                    return $row->is_active ? 'Yes' : 'No';
++                })
++                ->addColumn('action', function ($row) {
++                    $user = auth()->user();
++                    $buttons = '';
++
++                    if ($user->can('system-settings.unit.edit')) {
++                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
++                    }
++
++                    if ($user->can('system-settings.unit.delete')) {
++                        $buttons .= '<form action="' . route('system-settings.unit.distroy', $row->id) . '" method="POST" class="in delete-form">'
++                            . csrf_field() . method_field('DELETE')
++                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
++                            . '</form>';
++                    }
++
++                    return $buttons;
++                })
++                ->rawColumns(['action'])
++                ->make(true);
++        }
++    }
++
++    public function store(Request $request)
++    {
++        $request->validate([
++            'name' => 'required|string|max:255|unique:uoms,name',
++            'is_active' => 'nullable|boolean',
++        ]);
++
++        try {
++            DB::beginTransaction();
++
++            Uom::create([
++                'name' => $request->name,
++                'no' => $this->nextNo(),
++                'is_active' => $request->is_active ?? 1,
++            ]);
++
++            DB::commit();
++            return response()->json(['success' => true, 'message' => 'Unit Created Successfully!']);
++        } catch (\Exception $e) {
++            DB::rollBack();
++            report($e);
++            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
++        }
++    }
++
++    public function edit($id)
++    {
++        $edit = Uom::findOrFail($id);
++
++        return view('pages.system-settings.unit-form', compact('edit'));
++    }
++
++    public function update(Request $request, $id)
++    {
++        $find = Uom::find($id);
++
++        if (! $find) {
++            return response()->json(['success' => false, 'message' => 'Unit not found!'], 404);
++        }
++
++        $request->validate([
++            'name' => 'required|string|max:255|unique:uoms,name,' . $find->id,
++            'is_active' => 'nullable|boolean',
++        ]);
++
++        try {
++            DB::beginTransaction();
++
++            $find->update([
++                'name' => $request->name,
++                'is_active' => $request->is_active ?? $find->is_active,
++            ]);
++
++            DB::commit();
++            return response()->json(['success' => true, 'message' => 'Unit Updated Successfully!']);
++        } catch (\Exception $e) {
++            DB::rollBack();
++            report($e);
++            return response()->json(['success' => false, 'message' => 'Something went wrong! Please try again.'], 500);
++        }
++    }
++
++    public function distroy($id)
++    {
++        $find = Uom::find($id);
++
++        if (! $find) {
++            return response()->json(['success' => false, 'message' => 'Unit not found!'], 404);
++        }
++
++        try {
++            $find->delete();
++        } catch (\Exception $e) {
++            report($e);
++            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
++        }
++
++        return response()->json(['success' => true, 'message' => 'Unit Deleted Successfully!']);
++    }
++
++    public function template()
++    {
++        return response()->streamDownload(function () {
++            echo "name\n";
++        }, 'uoms.csv');
++    }
++
++    public function import(Request $request)
++    {
++        $request->validate(['file' => 'required|file|mimes:csv,txt|max:2048']);
++
++        $handle = fopen($request->file('file')->getRealPath(), 'r');
++        $headers = array_map(fn($heading) => trim($heading, " \u{FEFF}"), fgetcsv($handle, escape: '') ?: []);
++
++        DB::transaction(function () use ($handle, $headers) {
++            $line = 1;
++
++            while (($cells = fgetcsv($handle, escape: '')) !== false) {
++                $line++;
++
++                if (count($cells) !== count($headers)) {
++                    continue;
++                }
++
++                $row = array_combine($headers, $cells);
++
++                $validator = Validator::make($row, [
++                    'name' => 'required|string|max:255|unique:uoms,name',
++            'is_active' => 'nullable|boolean',
++                ]);
++
++                if ($validator->fails()) {
++                    throw \Illuminate\Validation\ValidationException::withMessages([
++                        'file' => "Line {$line}: " . $validator->errors()->first(),
++                    ]);
++                }
++
++                Uom::create($validator->validated() + ['no' => $this->nextNo()]);
++            }
++        });
++
++        fclose($handle);
++
++        return back()->with('ok', 'Imported.');
++    }
++
++    /** uoms.no required ar unique, tai nijei porer number boshay */
++    private function nextNo(): string
++    {
++        return (string) (Uom::pluck('no')->map(fn ($no) => (int) $no)->max() + 1);
++    }
++}
+diff --git a/app/Support/PermissionRegistry.php b/app/Support/PermissionRegistry.php
+index 4c7286d..d177faf 100644
+--- a/app/Support/PermissionRegistry.php
++++ b/app/Support/PermissionRegistry.php
+@@ -83,6 +83,7 @@ class PermissionRegistry
+         'System-Settings/fabric-type' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+         'System-Settings/order-type' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+         'System-Settings/incoterm-type' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
++        'System-Settings/unit' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+         'Admin-Panel/settings-index' => ['view', 'create', 'edit', 'delete', 'status'],
+         'Admin-Panel/settings-roles-page' => ['view', 'create', 'edit'],
+         'Admin-Panel/settings-system' => ['view', 'edit'],
+diff --git a/config/menu.php b/config/menu.php
+index af3e1da..1282a47 100644
+--- a/config/menu.php
++++ b/config/menu.php
+@@ -379,6 +379,7 @@
+                 ['url' => 'System-Settings/fabric-type', 'label' => 'Fabric Type', 'icon' => 'fa-solid fa-scroll'],
+                 ['url' => 'System-Settings/order-type', 'label' => 'Order Type', 'icon' => 'fa-solid fa-tags'],
+                 ['url' => 'System-Settings/incoterm-type', 'label' => 'Incoterm Type', 'icon' => 'fa-solid fa-ship'],
++                ['url' => 'System-Settings/unit', 'label' => 'Unit', 'icon' => 'fa-solid fa-scale-balanced'],
+             ],
+         ],
+     ],
+diff --git a/resources/views/pages/system-settings/unit-form.blade.php b/resources/views/pages/system-settings/unit-form.blade.php
+new file mode 100644
+index 0000000..e9cabfe
+--- /dev/null
++++ b/resources/views/pages/system-settings/unit-form.blade.php
+@@ -0,0 +1,28 @@
++<div class="md-dialog-head">
++    <h5>{{ $edit ? 'Edit' : 'Add' }} Unit</h5>
++    <button type="button" class="close-modal" aria-label="Close">&times;</button>
++</div>
++<form id="unitForm" method="post" class="md-form" action="/System-Settings/unit/{{ $edit ? 'update/' . $edit->id : 'store' }}">
++    @csrf
++    @if ($edit)
++        @method('PUT')
++    @endif
++
++    <label>Name *
++        <input type="text" name="name" value="{{ $edit?->name }}" required>
++    </label>
++
++    <label>Active
++        <select name="is_active">
++            <option value="1" @selected($edit?->is_active ?? true)>Yes</option>
++            <option value="0" @selected($edit && ! $edit->is_active)>No</option>
++        </select>
++    </label>
++
++    <p id="formMsg" role="alert" class="md-form-error" hidden></p>
++
++    <div class="md-form-actions">
++        <button type="submit" data-no-busy="1">{{ $edit ? 'Save changes' : 'Add' }}</button>
++        <button type="button" class="close-modal md-cancel">Cancel</button>
++    </div>
++</form>
+diff --git a/resources/views/pages/system-settings/unit.blade.php b/resources/views/pages/system-settings/unit.blade.php
+new file mode 100644
+index 0000000..d0bb0a4
+--- /dev/null
++++ b/resources/views/pages/system-settings/unit.blade.php
+@@ -0,0 +1,192 @@
++@extends('layouts.app')
++
++@section('title', 'System Settings — Unit · ST G-ERP')
++@section('heading', 'System Settings — Unit')
++
++@section('page')
++    @can('system-settings.unit.create')
++        <section class="md-card md-toolbar">
++            <button type="button" id="addUnit">Add Unit</button>
++        </section>
++    @endcan
++
++    <dialog id="unitModal" class="md-dialog">
++        <div id="unitFormBox">
++            @include('pages.system-settings.unit-form', ['edit' => null])
++        </div>
++    </dialog>
++
++    {{-- Download template ar Import CSV apatoto bondho
++    <section class="md-card">
++        <a class="md-btn" href="/System-Settings/unit/template">Download template</a>
++        <form method="post" action="/System-Settings/unit/import" enctype="multipart/form-data"
++            class="in">
++            @csrf
++            <input type="file" name="file" accept=".csv" required style="width:auto">
++            <button>Import CSV</button>
++        </form>
++    </section>
++    --}}
++
++    <section class="md-card">
++        <table id="unitTable" style="width:100%">
++            <thead>
++                <tr>
++                    <th>ID</th>
++                    <th>Name</th>
++                    <th>Active</th>
++                    <th>Actions</th>
++                </tr>
++            </thead>
++        </table>
++    </section>
++@endsection
++
++@push('scripts')
++    <script>
++        $(function() {
++            var baseUrl = '/System-Settings/unit';
++            var token = '{{ csrf_token() }}';
++            var blankForm = $('#unitFormBox').html();
++            var modal = document.getElementById('unitModal');
++
++            var table = $('#unitTable').DataTable({
++                processing: true,
++                serverSide: true,
++                pageLength: 20,
++                ajax: '{{ route('system-settings.unit.getdata') }}',
++                columns: [{
++                        data: null,
++                        name: 'id',
++                        render: function(data, type, row, meta) {
++                            return meta.row + meta.settings._iDisplayStart + 1;
++                        },
++                        orderable: false,
++                        searchable: false
++                    }, {
++                        data: 'name',
++                        name: 'name',
++                        defaultContent: ''
++                    },
++                    {
++                        data: 'is_active',
++                        name: 'is_active',
++                        searchable: false
++                    },
++                    {
++                        data: 'action',
++                        name: 'action',
++                        orderable: false,
++                        searchable: false
++                    }
++                ]
++            });
++
++            function showSuccess(text) {
++                Swal.fire({
++                    icon: 'success',
++                    title: text,
++                    timer: 2000,
++                    showConfirmButton: false
++                });
++            }
++
++            function errorText(xhr) {
++                var errors = xhr.responseJSON && xhr.responseJSON.errors;
++                var message = errors ? Object.values(errors)[0][0] : (xhr.responseJSON && xhr.responseJSON.message);
++                return message || 'Something went wrong!';
++            }
++
++            function showError(xhr) {
++                Swal.fire({
++                    icon: 'error',
++                    title: 'Oops...',
++                    text: errorText(xhr)
++                });
++            }
++
++            function openModal(html) {
++                $('#unitFormBox').html(html);
++                modal.showModal();
++
++                // dropdown modal er bhitorei rakhte hobe, noyto modal er pichone chole jay
++                $('#unitFormBox select').select2({
++                    width: '100%',
++                    dropdownParent: $(modal)
++                });
++            }
++
++            $('#addUnit').on('click', function() {
++                openModal(blankForm);
++            });
++
++            // label er default click select2 theke focus kere ney
++            $('#unitModal').on('click', 'label .select2', function(e) {
++                e.preventDefault();
++            });
++
++            $(document).on('click', '.close-modal', function() {
++                modal.close();
++            });
++
++            // Add + Update
++            $(document).on('submit', '#unitForm', function(e) {
++                e.preventDefault();
++                $('#formMsg').prop('hidden', true);
++                var button = $(this).find('[type=submit]').prop('disabled', true);
++
++                $.ajax({
++                    url: this.getAttribute('action'),
++                    type: 'POST',
++                    data: $(this).serialize(),
++                    dataType: 'json',
++                    success: function(response) {
++                        modal.close();
++                        table.ajax.reload(null, false);
++                        showSuccess(response.message);
++                    },
++                    complete: function() {
++                        button.prop('disabled', false);
++                    },
++                    error: function(xhr) {
++                        $('#formMsg').text(errorText(xhr)).prop('hidden', false);
++                    }
++                });
++            });
++
++            $(document).on('click', '.edit', function() {
++                $.get(baseUrl + '/edit/' + $(this).data('id'), openModal).fail(showError);
++            });
++
++            $(document).on('submit', '.delete-form', function(e) {
++                e.preventDefault();
++                var form = $(this);
++
++                Swal.fire({
++                    icon: 'warning',
++                    title: 'Are you sure?',
++                    text: 'Delete korle ar ferot ana jabe na!',
++                    showCancelButton: true,
++                    confirmButtonColor: '#b91c1c',
++                    confirmButtonText: 'Yes, delete it!'
++                }).then(function(result) {
++                    if (!result.isConfirmed) {
++                        return;
++                    }
++
++                    $.ajax({
++                        url: form.attr('action'),
++                        type: 'POST',
++                        data: form.serialize(),
++                        dataType: 'json',
++                        success: function(response) {
++                            table.ajax.reload(null, false);
++                            showSuccess(response.message);
++                        },
++                        error: showError
++                    });
++                });
++            });
++        });
++    </script>
++@endpush
+diff --git a/routes/web.php b/routes/web.php
+index 9efbe42..7d31443 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -646,5 +646,13 @@
+         Route::get('/incoterm-type/edit/{id}', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'edit'])->name('incoterm-type.edit');
+         Route::put('/incoterm-type/update/{id}', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'update'])->name('incoterm-type.update');
+         Route::delete('/incoterm-type/distroy/{id}', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'distroy'])->name('incoterm-type.distroy');
++        Route::get('/unit', [\App\Http\Controllers\SystemSettings\UnitController::class, 'index'])->name('unit.index');
++        Route::get('/unit/getdata', [\App\Http\Controllers\SystemSettings\UnitController::class, 'getdata'])->name('unit.getdata');
++        Route::get('/unit/template', [\App\Http\Controllers\SystemSettings\UnitController::class, 'template'])->name('unit.template');
++        Route::post('/unit/import', [\App\Http\Controllers\SystemSettings\UnitController::class, 'import'])->name('unit.import');
++        Route::post('/unit/store', [\App\Http\Controllers\SystemSettings\UnitController::class, 'store'])->name('unit.store');
++        Route::get('/unit/edit/{id}', [\App\Http\Controllers\SystemSettings\UnitController::class, 'edit'])->name('unit.edit');
++        Route::put('/unit/update/{id}', [\App\Http\Controllers\SystemSettings\UnitController::class, 'update'])->name('unit.update');
++        Route::delete('/unit/distroy/{id}', [\App\Http\Controllers\SystemSettings\UnitController::class, 'distroy'])->name('unit.distroy');
+     });
+ });

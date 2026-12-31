@@ -354,7 +354,7 @@ Route::middleware(['auth', 'screen'])->group(function () {
 
 
 
-               Route::get('/masters-kind-currency', [CurrencyController::class, 'index'])->name('masters-kind-currency.index');
+        Route::get('/masters-kind-currency', [CurrencyController::class, 'index'])->name('masters-kind-currency.index');
         Route::get('/masters-kind-currency/getdata', [CurrencyController::class, 'getdata'])->name('masters-kind-currency.getdata');
         Route::get('/masters-kind-currency/template', [CurrencyController::class, 'template'])->name('masters-kind-currency.template');
         Route::post('/masters-kind-currency/import', [CurrencyController::class, 'import'])->name('masters-kind-currency.import');
@@ -372,7 +372,7 @@ Route::middleware(['auth', 'screen'])->group(function () {
         Route::put('/masters-kind-gmtitem/update/{id}', [\App\Http\Controllers\MerchandisingMasters\GmtItemController::class, 'update'])->name('masters-kind-gmtitem.update');
         Route::put('/masters-kind-gmtitem/status/{id}', [\App\Http\Controllers\MerchandisingMasters\GmtItemController::class, 'statusUpdate'])->name('masters-kind-gmtitem.status');
         Route::delete('/masters-kind-gmtitem/distroy/{id}', [\App\Http\Controllers\MerchandisingMasters\GmtItemController::class, 'distroy'])->name('masters-kind-gmtitem.distroy');
-          Route::get('/masters-kind-localagent', [LocalAgentController::class, 'index'])->name('masters-kind-localagent.index');
+        Route::get('/masters-kind-localagent', [LocalAgentController::class, 'index'])->name('masters-kind-localagent.index');
         Route::get('/masters-kind-localagent/getdata', [LocalAgentController::class, 'getdata'])->name('masters-kind-localagent.getdata');
         Route::get('/masters-kind-localagent/template', [LocalAgentController::class, 'template'])->name('masters-kind-localagent.template');
         Route::post('/masters-kind-localagent/import', [LocalAgentController::class, 'import'])->name('masters-kind-localagent.import');
@@ -390,7 +390,7 @@ Route::middleware(['auth', 'screen'])->group(function () {
         Route::put('/masters-kind-orderprocess/update/{id}', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'update'])->name('masters-kind-orderprocess.update');
         Route::put('/masters-kind-orderprocess/status/{id}', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'statusUpdate'])->name('masters-kind-orderprocess.status');
         Route::delete('/masters-kind-orderprocess/distroy/{id}', [\App\Http\Controllers\MerchandisingMasters\OrderProcessController::class, 'distroy'])->name('masters-kind-orderprocess.distroy');
-                Route::get('/masters-kind-ordertype', [OrderTypeController::class, 'index'])->name('masters-kind-ordertype.index');
+        Route::get('/masters-kind-ordertype', [OrderTypeController::class, 'index'])->name('masters-kind-ordertype.index');
         Route::get('/masters-kind-ordertype/getdata', [OrderTypeController::class, 'getdata'])->name('masters-kind-ordertype.getdata');
         Route::get('/masters-kind-ordertype/template', [OrderTypeController::class, 'template'])->name('masters-kind-ordertype.template');
         Route::post('/masters-kind-ordertype/import', [OrderTypeController::class, 'import'])->name('masters-kind-ordertype.import');
@@ -399,7 +399,7 @@ Route::middleware(['auth', 'screen'])->group(function () {
         Route::put('/masters-kind-ordertype/update/{orderType}', [OrderTypeController::class, 'update'])->name('masters-kind-ordertype.update');
         Route::put('/masters-kind-ordertype/status/{orderType}', [OrderTypeController::class, 'statusUpdate'])->name('masters-kind-ordertype.status');
         Route::delete('/masters-kind-ordertype/{orderType}', [OrderTypeController::class, 'destroy'])->name('masters-kind-ordertype.destroy');
-               Route::get('/masters-kind-pack', [PackTypeController::class, 'index'])->name('masters-kind-pack.index');
+        Route::get('/masters-kind-pack', [PackTypeController::class, 'index'])->name('masters-kind-pack.index');
         Route::get('/masters-kind-pack/getdata', [PackTypeController::class, 'getdata'])->name('masters-kind-pack.getdata');
         Route::get('/masters-kind-pack/template', [PackTypeController::class, 'template'])->name('masters-kind-pack.template');
         Route::post('/masters-kind-pack/import', [PackTypeController::class, 'import'])->name('masters-kind-pack.import');
@@ -435,7 +435,7 @@ Route::middleware(['auth', 'screen'])->group(function () {
         Route::put('/masters-kind-seasonyear/update/{id}', [\App\Http\Controllers\MerchandisingMasters\SeasonYearController::class, 'update'])->name('masters-kind-seasonyear.update');
         Route::put('/masters-kind-seasonyear/status/{id}', [\App\Http\Controllers\MerchandisingMasters\SeasonYearController::class, 'statusUpdate'])->name('masters-kind-seasonyear.status');
         Route::delete('/masters-kind-seasonyear/distroy/{id}', [\App\Http\Controllers\MerchandisingMasters\SeasonYearController::class, 'distroy'])->name('masters-kind-seasonyear.distroy');
-               Route::get('/masters-kind-uom', [UomController::class, 'index'])->name('masters-kind-uom.index');
+        Route::get('/masters-kind-uom', [UomController::class, 'index'])->name('masters-kind-uom.index');
         Route::get('/masters-kind-uom/getdata', [UomController::class, 'getdata'])->name('masters-kind-uom.getdata');
         Route::get('/masters-kind-uom/template', [UomController::class, 'template'])->name('masters-kind-uom.template');
         Route::post('/masters-kind-uom/import', [UomController::class, 'import'])->name('masters-kind-uom.import');
@@ -646,5 +646,13 @@ Route::middleware(['auth', 'screen'])->group(function () {
         Route::get('/incoterm-type/edit/{id}', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'edit'])->name('incoterm-type.edit');
         Route::put('/incoterm-type/update/{id}', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'update'])->name('incoterm-type.update');
         Route::delete('/incoterm-type/distroy/{id}', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'distroy'])->name('incoterm-type.distroy');
+        Route::get('/unit', [\App\Http\Controllers\SystemSettings\UnitController::class, 'index'])->name('unit.index');
+        Route::get('/unit/getdata', [\App\Http\Controllers\SystemSettings\UnitController::class, 'getdata'])->name('unit.getdata');
+        Route::get('/unit/template', [\App\Http\Controllers\SystemSettings\UnitController::class, 'template'])->name('unit.template');
+        Route::post('/unit/import', [\App\Http\Controllers\SystemSettings\UnitController::class, 'import'])->name('unit.import');
+        Route::post('/unit/store', [\App\Http\Controllers\SystemSettings\UnitController::class, 'store'])->name('unit.store');
+        Route::get('/unit/edit/{id}', [\App\Http\Controllers\SystemSettings\UnitController::class, 'edit'])->name('unit.edit');
+        Route::put('/unit/update/{id}', [\App\Http\Controllers\SystemSettings\UnitController::class, 'update'])->name('unit.update');
+        Route::delete('/unit/distroy/{id}', [\App\Http\Controllers\SystemSettings\UnitController::class, 'distroy'])->name('unit.distroy');
     });
 });

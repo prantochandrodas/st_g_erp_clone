@@ -379,6 +379,7 @@ return [
                 ['url' => 'System-Settings/fabric-type', 'label' => 'Fabric Type', 'icon' => 'fa-solid fa-scroll'],
                 ['url' => 'System-Settings/order-type', 'label' => 'Order Type', 'icon' => 'fa-solid fa-tags'],
                 ['url' => 'System-Settings/incoterm-type', 'label' => 'Incoterm Type', 'icon' => 'fa-solid fa-ship'],
+                ['url' => 'System-Settings/unit', 'label' => 'Unit', 'icon' => 'fa-solid fa-scale-balanced'],
             ],
         ],
     ],
