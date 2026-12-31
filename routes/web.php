@@ -638,5 +638,13 @@ Route::middleware(['auth', 'screen'])->group(function () {
         Route::get('/order-type/edit/{id}', [\App\Http\Controllers\SystemSettings\OrderTypeController::class, 'edit'])->name('order-type.edit');
         Route::put('/order-type/update/{id}', [\App\Http\Controllers\SystemSettings\OrderTypeController::class, 'update'])->name('order-type.update');
         Route::delete('/order-type/distroy/{id}', [\App\Http\Controllers\SystemSettings\OrderTypeController::class, 'distroy'])->name('order-type.distroy');
+        Route::get('/incoterm-type', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'index'])->name('incoterm-type.index');
+        Route::get('/incoterm-type/getdata', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'getdata'])->name('incoterm-type.getdata');
+        Route::get('/incoterm-type/template', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'template'])->name('incoterm-type.template');
+        Route::post('/incoterm-type/import', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'import'])->name('incoterm-type.import');
+        Route::post('/incoterm-type/store', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'store'])->name('incoterm-type.store');
+        Route::get('/incoterm-type/edit/{id}', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'edit'])->name('incoterm-type.edit');
+        Route::put('/incoterm-type/update/{id}', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'update'])->name('incoterm-type.update');
+        Route::delete('/incoterm-type/distroy/{id}', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'distroy'])->name('incoterm-type.distroy');
     });
 });

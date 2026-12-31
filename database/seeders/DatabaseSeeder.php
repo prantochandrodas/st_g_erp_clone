@@ -34,6 +34,7 @@ class DatabaseSeeder extends Seeder
             ItemCategorySeeder::class,
             GarmentTypeSeeder::class,
             FabricTypeSeeder::class,
+            IncotermTypeSeeder::class,
             MerchandiserSeeder::class,
             CpmRateSeeder::class,
             ProductionDefaultSeeder::class,
