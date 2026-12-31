@@ -654,5 +654,13 @@ Route::middleware(['auth', 'screen'])->group(function () {
         Route::get('/unit/edit/{id}', [\App\Http\Controllers\SystemSettings\UnitController::class, 'edit'])->name('unit.edit');
         Route::put('/unit/update/{id}', [\App\Http\Controllers\SystemSettings\UnitController::class, 'update'])->name('unit.update');
         Route::delete('/unit/distroy/{id}', [\App\Http\Controllers\SystemSettings\UnitController::class, 'distroy'])->name('unit.distroy');
+        Route::get('/order-process', [\App\Http\Controllers\SystemSettings\OrderProcessController::class, 'index'])->name('order-process.index');
+        Route::get('/order-process/getdata', [\App\Http\Controllers\SystemSettings\OrderProcessController::class, 'getdata'])->name('order-process.getdata');
+        Route::get('/order-process/template', [\App\Http\Controllers\SystemSettings\OrderProcessController::class, 'template'])->name('order-process.template');
+        Route::post('/order-process/import', [\App\Http\Controllers\SystemSettings\OrderProcessController::class, 'import'])->name('order-process.import');
+        Route::post('/order-process/store', [\App\Http\Controllers\SystemSettings\OrderProcessController::class, 'store'])->name('order-process.store');
+        Route::get('/order-process/edit/{id}', [\App\Http\Controllers\SystemSettings\OrderProcessController::class, 'edit'])->name('order-process.edit');
+        Route::put('/order-process/update/{id}', [\App\Http\Controllers\SystemSettings\OrderProcessController::class, 'update'])->name('order-process.update');
+        Route::delete('/order-process/distroy/{id}', [\App\Http\Controllers\SystemSettings\OrderProcessController::class, 'distroy'])->name('order-process.distroy');
     });
 });

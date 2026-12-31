@@ -380,6 +380,7 @@ return [
                 ['url' => 'System-Settings/order-type', 'label' => 'Order Type', 'icon' => 'fa-solid fa-tags'],
                 ['url' => 'System-Settings/incoterm-type', 'label' => 'Incoterm Type', 'icon' => 'fa-solid fa-ship'],
                 ['url' => 'System-Settings/unit', 'label' => 'Unit', 'icon' => 'fa-solid fa-scale-balanced'],
+                ['url' => 'System-Settings/order-process', 'label' => 'Order Process', 'icon' => 'fa-solid fa-diagram-project'],
             ],
         ],
     ],
