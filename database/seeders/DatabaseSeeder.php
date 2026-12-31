@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
             SeasonSeeder::class,
             SeasonYearSeeder::class,
             UomSeeder::class,
+            UnitSeeder::class,
             WashProcessSeeder::class,
             FactorySeeder::class,
             FloorSeeder::class,

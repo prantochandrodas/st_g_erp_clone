@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\SystemSettings;
 
 use App\Http\Controllers\Controller;
-use App\Models\Uom;
+use App\Models\Unit;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
@@ -34,7 +34,7 @@ class UnitController extends Controller implements HasMiddleware
     public function getdata(Request $request)
     {
         if ($request->ajax()) {
-            return DataTables::of(Uom::query()->orderByDesc('id'))
+            return DataTables::of(Unit::query()->orderByDesc('id'))
                 ->editColumn('is_active', function ($row) {
                     return $row->is_active ? 'Yes' : 'No';
                 })
@@ -63,16 +63,15 @@ class UnitController extends Controller implements HasMiddleware
     public function store(Request $request)
     {
         $request->validate([
-            'name' => 'required|string|max:255|unique:uoms,name',
+            'name' => 'required|string|max:255|unique:units,name',
             'is_active' => 'nullable|boolean',
         ]);
 
         try {
             DB::beginTransaction();
 
-            Uom::create([
+            Unit::create([
                 'name' => $request->name,
-                'no' => $this->nextNo(),
                 'is_active' => $request->is_active ?? 1,
             ]);
 
@@ -87,21 +86,21 @@ class UnitController extends Controller implements HasMiddleware
 
     public function edit($id)
     {
-        $edit = Uom::findOrFail($id);
+        $edit = Unit::findOrFail($id);
 
         return view('pages.system-settings.unit-form', compact('edit'));
     }
 
     public function update(Request $request, $id)
     {
-        $find = Uom::find($id);
+        $find = Unit::find($id);
 
         if (! $find) {
             return response()->json(['success' => false, 'message' => 'Unit not found!'], 404);
         }
 
         $request->validate([
-            'name' => 'required|string|max:255|unique:uoms,name,' . $find->id,
+            'name' => 'required|string|max:255|unique:units,name,' . $find->id,
             'is_active' => 'nullable|boolean',
         ]);
 
@@ -124,7 +123,7 @@ class UnitController extends Controller implements HasMiddleware
 
     public function distroy($id)
     {
-        $find = Uom::find($id);
+        $find = Unit::find($id);
 
         if (! $find) {
             return response()->json(['success' => false, 'message' => 'Unit not found!'], 404);
@@ -144,7 +143,7 @@ class UnitController extends Controller implements HasMiddleware
     {
         return response()->streamDownload(function () {
             echo "name\n";
-        }, 'uoms.csv');
+        }, 'units.csv');
     }
 
     public function import(Request $request)
@@ -167,7 +166,7 @@ class UnitController extends Controller implements HasMiddleware
                 $row = array_combine($headers, $cells);
 
                 $validator = Validator::make($row, [
-                    'name' => 'required|string|max:255|unique:uoms,name',
+                    'name' => 'required|string|max:255|unique:units,name',
             'is_active' => 'nullable|boolean',
                 ]);
 
@@ -177,18 +176,12 @@ class UnitController extends Controller implements HasMiddleware
                     ]);
                 }
 
-                Uom::create($validator->validated() + ['no' => $this->nextNo()]);
+                Unit::create($validator->validated());
             }
         });
 
         fclose($handle);
 
         return back()->with('ok', 'Imported.');
-    }
-
-    /** uoms.no required ar unique, tai nijei porer number boshay */
-    private function nextNo(): string
-    {
-        return (string) (Uom::pluck('no')->map(fn ($no) => (int) $no)->max() + 1);
     }
 }
