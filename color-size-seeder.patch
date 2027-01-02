@@ -1,0 +1,76 @@
+diff --git a/database/seeders/ColorSeeder.php b/database/seeders/ColorSeeder.php
+new file mode 100644
+index 0000000..ee3af3b
+--- /dev/null
++++ b/database/seeders/ColorSeeder.php
+@@ -0,0 +1,35 @@
++<?php
++
++namespace Database\Seeders;
++
++use App\Models\Color;
++use Illuminate\Database\Seeder;
++
++class ColorSeeder extends Seeder
++{
++    public function run(): void
++    {
++        $colors = [
++            'Black' => '#000000',
++            'White' => '#FFFFFF',
++            'Red' => '#FF0000',
++            'Green' => '#008000',
++            'Blue' => '#0000FF',
++            'Navy' => '#000080',
++            'Yellow' => '#FFFF00',
++            'Orange' => '#FFA500',
++            'Purple' => '#800080',
++            'Pink' => '#FFC0CB',
++            'Brown' => '#A52A2A',
++            'Grey' => '#808080',
++            'Maroon' => '#800000',
++            'Olive' => '#808000',
++            'Beige' => '#F5F5DC',
++            'Sky Blue' => '#87CEEB',
++        ];
++
++        foreach ($colors as $name => $code) {
++            Color::firstOrCreate(['name' => $name], ['code' => $code]);
++        }
++    }
++}
+diff --git a/database/seeders/DatabaseSeeder.php b/database/seeders/DatabaseSeeder.php
+index 3f26c0f..cf63cfd 100644
+--- a/database/seeders/DatabaseSeeder.php
++++ b/database/seeders/DatabaseSeeder.php
+@@ -37,6 +37,8 @@ public function run(): void
+             GarmentTypeSeeder::class,
+             FabricTypeSeeder::class,
+             IncotermTypeSeeder::class,
++            ColorSeeder::class,
++            SizeSeeder::class,
+             MerchandiserSeeder::class,
+             CpmRateSeeder::class,
+             ProductionDefaultSeeder::class,
+diff --git a/database/seeders/SizeSeeder.php b/database/seeders/SizeSeeder.php
+new file mode 100644
+index 0000000..a512817
+--- /dev/null
++++ b/database/seeders/SizeSeeder.php
+@@ -0,0 +1,16 @@
++<?php
++
++namespace Database\Seeders;
++
++use App\Models\Size;
++use Illuminate\Database\Seeder;
++
++class SizeSeeder extends Seeder
++{
++    public function run(): void
++    {
++        foreach (['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL'] as $name) {
++            Size::firstOrCreate(['name' => $name]);
++        }
++    }
++}

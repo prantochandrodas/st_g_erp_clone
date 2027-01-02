@@ -14,7 +14,6 @@ return [
     'Dashboard/*' => 'Dashboard',
     'Admin-Panel/databank*' => 'Data Archive',
     'Admin-Panel/*' => 'Admin Panel',
-    'System-Settings/*' => 'System Settings',
     'Quality/*' => 'Quality',
     'Planning/*' => 'Production Planning',
     'Cutting/*' => 'Cutting entry',

@@ -1,15 +1,15 @@
-diff --git a/app/Http/Controllers/SystemSettings/IncotermTypeController.php b/app/Http/Controllers/SystemSettings/IncotermTypeController.php
+diff --git a/app/Http/Controllers/SystemSettings/SizeController.php b/app/Http/Controllers/SystemSettings/SizeController.php
 new file mode 100644
-index 0000000..c6cac8e
+index 0000000..dfa4f42
 --- /dev/null
-+++ b/app/Http/Controllers/SystemSettings/IncotermTypeController.php
++++ b/app/Http/Controllers/SystemSettings/SizeController.php
 @@ -0,0 +1,184 @@
 +<?php
 +
 +namespace App\Http\Controllers\SystemSettings;
 +
 +use App\Http\Controllers\Controller;
-+use App\Models\IncotermType;
++use App\Models\Size;
 +use Illuminate\Http\Request;
 +use Illuminate\Routing\Controllers\HasMiddleware;
 +use Illuminate\Routing\Controllers\Middleware;
@@ -17,40 +17,40 @@ index 0000000..c6cac8e
 +use Illuminate\Support\Facades\Validator;
 +use Yajra\DataTables\Facades\DataTables;
 +
-+class IncotermTypeController extends Controller implements HasMiddleware
++class SizeController extends Controller implements HasMiddleware
 +{
 +    public static function middleware(): array
 +    {
 +        return [
 +            'auth',
-+            new Middleware('permission:system-settings.incoterm-type.view', only: ['index', 'getdata']),
-+            new Middleware('permission:system-settings.incoterm-type.create', only: ['store']),
-+            new Middleware('permission:system-settings.incoterm-type.edit', only: ['edit', 'update']),
-+            new Middleware('permission:system-settings.incoterm-type.delete', only: ['distroy']),
-+            new Middleware('permission:system-settings.incoterm-type.template', only: ['template']),
-+            new Middleware('permission:system-settings.incoterm-type.import', only: ['import']),
++            new Middleware('permission:system-settings.size.view', only: ['index', 'getdata']),
++            new Middleware('permission:system-settings.size.create', only: ['store']),
++            new Middleware('permission:system-settings.size.edit', only: ['edit', 'update']),
++            new Middleware('permission:system-settings.size.delete', only: ['distroy']),
++            new Middleware('permission:system-settings.size.template', only: ['template']),
++            new Middleware('permission:system-settings.size.import', only: ['import']),
 +        ];
 +    }
 +
 +    public function index()
 +    {
-+        return view('pages.system-settings.incoterm-type');
++        return view('pages.system-settings.size');
 +    }
 +
 +    public function getdata(Request $request)
 +    {
 +        if ($request->ajax()) {
-+            return DataTables::of(IncotermType::query()->orderByDesc('id'))
++            return DataTables::of(Size::query()->orderByDesc('id'))
 +                ->addColumn('action', function ($row) {
 +                    $user = auth()->user();
 +                    $buttons = '';
 +
-+                    if ($user->can('system-settings.incoterm-type.edit')) {
++                    if ($user->can('system-settings.size.edit')) {
 +                        $buttons .= '<button type="button" class="edit" data-id="' . $row->id . '">Edit</button> ';
 +                    }
 +
-+                    if ($user->can('system-settings.incoterm-type.delete')) {
-+                        $buttons .= '<form action="' . route('system-settings.incoterm-type.distroy', $row->id) . '" method="POST" class="in delete-form">'
++                    if ($user->can('system-settings.size.delete')) {
++                        $buttons .= '<form action="' . route('system-settings.size.distroy', $row->id) . '" method="POST" class="in delete-form">'
 +                            . csrf_field() . method_field('DELETE')
 +                            . '<button type="submit" data-no-busy="1" style="background:#b91c1c">Delete</button>'
 +                            . '</form>';
@@ -66,20 +66,20 @@ index 0000000..c6cac8e
 +    public function store(Request $request)
 +    {
 +        $request->validate([
-+            'name' => 'required|string|max:255|unique:incoterm_types,name',
++            'name' => 'required|string|max:255|unique:sizes,name',
 +            'description' => 'nullable|string|max:255',
 +        ]);
 +
 +        try {
 +            DB::beginTransaction();
 +
-+            IncotermType::create([
++            Size::create([
 +                'name' => $request->name,
 +                'description' => $request->description,
 +            ]);
 +
 +            DB::commit();
-+            return response()->json(['success' => true, 'message' => 'Incoterm Type Created Successfully!']);
++            return response()->json(['success' => true, 'message' => 'Size Created Successfully!']);
 +        } catch (\Exception $e) {
 +            DB::rollBack();
 +            report($e);
@@ -89,21 +89,21 @@ index 0000000..c6cac8e
 +
 +    public function edit($id)
 +    {
-+        $edit = IncotermType::findOrFail($id);
++        $edit = Size::findOrFail($id);
 +
-+        return view('pages.system-settings.incoterm-type-form', compact('edit'));
++        return view('pages.system-settings.size-form', compact('edit'));
 +    }
 +
 +    public function update(Request $request, $id)
 +    {
-+        $find = IncotermType::find($id);
++        $find = Size::find($id);
 +
 +        if (! $find) {
-+            return response()->json(['success' => false, 'message' => 'Incoterm Type not found!'], 404);
++            return response()->json(['success' => false, 'message' => 'Size not found!'], 404);
 +        }
 +
 +        $request->validate([
-+            'name' => 'required|string|max:255|unique:incoterm_types,name,' . $find->id,
++            'name' => 'required|string|max:255|unique:sizes,name,' . $find->id,
 +            'description' => 'nullable|string|max:255',
 +        ]);
 +
@@ -116,7 +116,7 @@ index 0000000..c6cac8e
 +            ]);
 +
 +            DB::commit();
-+            return response()->json(['success' => true, 'message' => 'Incoterm Type Updated Successfully!']);
++            return response()->json(['success' => true, 'message' => 'Size Updated Successfully!']);
 +        } catch (\Exception $e) {
 +            DB::rollBack();
 +            report($e);
@@ -126,10 +126,10 @@ index 0000000..c6cac8e
 +
 +    public function distroy($id)
 +    {
-+        $find = IncotermType::find($id);
++        $find = Size::find($id);
 +
 +        if (! $find) {
-+            return response()->json(['success' => false, 'message' => 'Incoterm Type not found!'], 404);
++            return response()->json(['success' => false, 'message' => 'Size not found!'], 404);
 +        }
 +
 +        try {
@@ -139,14 +139,14 @@ index 0000000..c6cac8e
 +            return response()->json(['success' => false, 'message' => 'Delete kora jabe na: record-ta onno jaygay use hocche.'], 422);
 +        }
 +
-+        return response()->json(['success' => true, 'message' => 'Incoterm Type Deleted Successfully!']);
++        return response()->json(['success' => true, 'message' => 'Size Deleted Successfully!']);
 +    }
 +
 +    public function template()
 +    {
 +        return response()->streamDownload(function () {
 +            echo "name,description\n";
-+        }, 'incoterm_types.csv');
++        }, 'sizes.csv');
 +    }
 +
 +    public function import(Request $request)
@@ -169,7 +169,7 @@ index 0000000..c6cac8e
 +                $row = array_combine($headers, $cells);
 +
 +                $validator = Validator::make($row, [
-+                    'name' => 'required|string|max:255|unique:incoterm_types,name',
++                    'name' => 'required|string|max:255|unique:sizes,name',
 +                    'description' => 'nullable|string|max:255',
 +                ]);
 +
@@ -179,7 +179,7 @@ index 0000000..c6cac8e
 +                    ]);
 +                }
 +
-+                IncotermType::create($validator->validated());
++                Size::create($validator->validated());
 +            }
 +        });
 +
@@ -188,11 +188,11 @@ index 0000000..c6cac8e
 +        return back()->with('ok', 'Imported.');
 +    }
 +}
-diff --git a/app/Models/IncotermType.php b/app/Models/IncotermType.php
+diff --git a/app/Models/Size.php b/app/Models/Size.php
 new file mode 100644
-index 0000000..3ce1ce7
+index 0000000..43aaa45
 --- /dev/null
-+++ b/app/Models/IncotermType.php
++++ b/app/Models/Size.php
 @@ -0,0 +1,13 @@
 +<?php
 +
@@ -201,41 +201,41 @@ index 0000000..3ce1ce7
 +use App\Models\Concerns\TracksUser;
 +use Illuminate\Database\Eloquent\Model;
 +
-+class IncotermType extends Model
++class Size extends Model
 +{
 +    use TracksUser;
 +
 +    protected $guarded = [];
 +}
 diff --git a/app/Support/PermissionRegistry.php b/app/Support/PermissionRegistry.php
-index 0f59692..4c7286d 100644
+index ff86772..d937861 100644
 --- a/app/Support/PermissionRegistry.php
 +++ b/app/Support/PermissionRegistry.php
-@@ -82,6 +82,7 @@ class PermissionRegistry
-         'System-Settings/garment-type' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
-         'System-Settings/fabric-type' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
-         'System-Settings/order-type' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
-+        'System-Settings/incoterm-type' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+@@ -86,6 +86,7 @@ class PermissionRegistry
+         'System-Settings/unit' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+         'System-Settings/order-process' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
+         'System-Settings/color' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
++        'System-Settings/size' => ['view', 'create', 'edit', 'delete', 'import', 'template'],
          'Admin-Panel/settings-index' => ['view', 'create', 'edit', 'delete', 'status'],
          'Admin-Panel/settings-roles-page' => ['view', 'create', 'edit'],
          'Admin-Panel/settings-system' => ['view', 'edit'],
 diff --git a/config/menu.php b/config/menu.php
-index b6edca3..af3e1da 100644
+index c41fb5e..c43756d 100644
 --- a/config/menu.php
 +++ b/config/menu.php
-@@ -378,6 +378,7 @@
-                 ['url' => 'System-Settings/garment-type', 'label' => 'Garment Type', 'icon' => 'fa-solid fa-shirt'],
-                 ['url' => 'System-Settings/fabric-type', 'label' => 'Fabric Type', 'icon' => 'fa-solid fa-scroll'],
-                 ['url' => 'System-Settings/order-type', 'label' => 'Order Type', 'icon' => 'fa-solid fa-tags'],
-+                ['url' => 'System-Settings/incoterm-type', 'label' => 'Incoterm Type', 'icon' => 'fa-solid fa-ship'],
+@@ -382,6 +382,7 @@
+                 ['url' => 'System-Settings/unit', 'label' => 'Unit', 'icon' => 'fa-solid fa-scale-balanced'],
+                 ['url' => 'System-Settings/order-process', 'label' => 'Order Process', 'icon' => 'fa-solid fa-diagram-project'],
+                 ['url' => 'System-Settings/color', 'label' => 'Color', 'icon' => 'fa-solid fa-palette'],
++                ['url' => 'System-Settings/size', 'label' => 'Size', 'icon' => 'fa-solid fa-ruler'],
              ],
          ],
      ],
-diff --git a/database/migrations/2026_12_31_000001_create_incoterm_types_table.php b/database/migrations/2026_12_31_000001_create_incoterm_types_table.php
+diff --git a/database/migrations/2026_12_31_000005_create_sizes_table.php b/database/migrations/2026_12_31_000005_create_sizes_table.php
 new file mode 100644
-index 0000000..8bd4fee
+index 0000000..817cb7f
 --- /dev/null
-+++ b/database/migrations/2026_12_31_000001_create_incoterm_types_table.php
++++ b/database/migrations/2026_12_31_000005_create_sizes_table.php
 @@ -0,0 +1,25 @@
 +<?php
 +
@@ -247,7 +247,7 @@ index 0000000..8bd4fee
 +{
 +    public function up(): void
 +    {
-+        Schema::create('incoterm_types', function (Blueprint $table) {
++        Schema::create('sizes', function (Blueprint $table) {
 +            $table->id();
 +            $table->string('name')->unique();
 +            $table->string('description')->nullable();
@@ -259,54 +259,20 @@ index 0000000..8bd4fee
 +
 +    public function down(): void
 +    {
-+        Schema::dropIfExists('incoterm_types');
++        Schema::dropIfExists('sizes');
 +    }
 +};
-diff --git a/database/seeders/DatabaseSeeder.php b/database/seeders/DatabaseSeeder.php
-index b096931..f05be4a 100644
---- a/database/seeders/DatabaseSeeder.php
-+++ b/database/seeders/DatabaseSeeder.php
-@@ -34,6 +34,7 @@ public function run(): void
-             ItemCategorySeeder::class,
-             GarmentTypeSeeder::class,
-             FabricTypeSeeder::class,
-+            IncotermTypeSeeder::class,
-             MerchandiserSeeder::class,
-             CpmRateSeeder::class,
-             ProductionDefaultSeeder::class,
-diff --git a/database/seeders/IncotermTypeSeeder.php b/database/seeders/IncotermTypeSeeder.php
+diff --git a/resources/views/pages/system-settings/size-form.blade.php b/resources/views/pages/system-settings/size-form.blade.php
 new file mode 100644
-index 0000000..7569290
+index 0000000..03d0e51
 --- /dev/null
-+++ b/database/seeders/IncotermTypeSeeder.php
-@@ -0,0 +1,16 @@
-+<?php
-+
-+namespace Database\Seeders;
-+
-+use App\Models\IncotermType;
-+use Illuminate\Database\Seeder;
-+
-+class IncotermTypeSeeder extends Seeder
-+{
-+    public function run(): void
-+    {
-+        foreach (['FOB', 'FCA', 'CFR', 'CIF', 'EXW', 'DDP'] as $name) {
-+            IncotermType::firstOrCreate(['name' => $name]);
-+        }
-+    }
-+}
-diff --git a/resources/views/pages/system-settings/incoterm-type-form.blade.php b/resources/views/pages/system-settings/incoterm-type-form.blade.php
-new file mode 100644
-index 0000000..a60a6d8
---- /dev/null
-+++ b/resources/views/pages/system-settings/incoterm-type-form.blade.php
++++ b/resources/views/pages/system-settings/size-form.blade.php
 @@ -0,0 +1,25 @@
 +<div class="md-dialog-head">
-+    <h5>{{ $edit ? 'Edit' : 'Add' }} Incoterm Type</h5>
++    <h5>{{ $edit ? 'Edit' : 'Add' }} Size</h5>
 +    <button type="button" class="close-modal" aria-label="Close">&times;</button>
 +</div>
-+<form id="incotermTypeForm" method="post" class="md-form" action="/System-Settings/incoterm-type/{{ $edit ? 'update/' . $edit->id : 'store' }}">
++<form id="sizeForm" method="post" class="md-form" action="/System-Settings/size/{{ $edit ? 'update/' . $edit->id : 'store' }}">
 +    @csrf
 +    @if ($edit)
 +        @method('PUT')
@@ -327,34 +293,34 @@ index 0000000..a60a6d8
 +        <button type="button" class="close-modal md-cancel">Cancel</button>
 +    </div>
 +</form>
-diff --git a/resources/views/pages/system-settings/incoterm-type.blade.php b/resources/views/pages/system-settings/incoterm-type.blade.php
+diff --git a/resources/views/pages/system-settings/size.blade.php b/resources/views/pages/system-settings/size.blade.php
 new file mode 100644
-index 0000000..3b93a1b
+index 0000000..9d205cc
 --- /dev/null
-+++ b/resources/views/pages/system-settings/incoterm-type.blade.php
++++ b/resources/views/pages/system-settings/size.blade.php
 @@ -0,0 +1,192 @@
 +@extends('layouts.app')
 +
-+@section('title', 'System Settings — Incoterm Type · ST G-ERP')
-+@section('heading', 'System Settings — Incoterm Type')
++@section('title', 'System Settings — Size · ST G-ERP')
++@section('heading', 'System Settings — Size')
 +
 +@section('page')
-+    @can('system-settings.incoterm-type.create')
++    @can('system-settings.size.create')
 +        <section class="md-card md-toolbar">
-+            <button type="button" id="addIncotermType">Add Incoterm Type</button>
++            <button type="button" id="addSize">Add Size</button>
 +        </section>
 +    @endcan
 +
-+    <dialog id="incotermTypeModal" class="md-dialog">
-+        <div id="incotermTypeFormBox">
-+            @include('pages.system-settings.incoterm-type-form', ['edit' => null])
++    <dialog id="sizeModal" class="md-dialog">
++        <div id="sizeFormBox">
++            @include('pages.system-settings.size-form', ['edit' => null])
 +        </div>
 +    </dialog>
 +
 +    {{-- Download template ar Import CSV apatoto bondho
 +    <section class="md-card">
-+        <a class="md-btn" href="/System-Settings/incoterm-type/template">Download template</a>
-+        <form method="post" action="/System-Settings/incoterm-type/import" enctype="multipart/form-data"
++        <a class="md-btn" href="/System-Settings/size/template">Download template</a>
++        <form method="post" action="/System-Settings/size/import" enctype="multipart/form-data"
 +            class="in">
 +            @csrf
 +            <input type="file" name="file" accept=".csv" required style="width:auto">
@@ -364,7 +330,7 @@ index 0000000..3b93a1b
 +    --}}
 +
 +    <section class="md-card">
-+        <table id="incotermTypeTable" style="width:100%">
++        <table id="sizeTable" style="width:100%">
 +            <thead>
 +                <tr>
 +                    <th>ID</th>
@@ -380,16 +346,16 @@ index 0000000..3b93a1b
 +@push('scripts')
 +    <script>
 +        $(function() {
-+            var baseUrl = '/System-Settings/incoterm-type';
++            var baseUrl = '/System-Settings/size';
 +            var token = '{{ csrf_token() }}';
-+            var blankForm = $('#incotermTypeFormBox').html();
-+            var modal = document.getElementById('incotermTypeModal');
++            var blankForm = $('#sizeFormBox').html();
++            var modal = document.getElementById('sizeModal');
 +
-+            var table = $('#incotermTypeTable').DataTable({
++            var table = $('#sizeTable').DataTable({
 +                processing: true,
 +                serverSide: true,
 +                pageLength: 20,
-+                ajax: '{{ route('system-settings.incoterm-type.getdata') }}',
++                ajax: '{{ route('system-settings.size.getdata') }}',
 +                columns: [{
 +                        data: null,
 +                        name: 'id',
@@ -441,22 +407,22 @@ index 0000000..3b93a1b
 +            }
 +
 +            function openModal(html) {
-+                $('#incotermTypeFormBox').html(html);
++                $('#sizeFormBox').html(html);
 +                modal.showModal();
 +
 +                // dropdown modal er bhitorei rakhte hobe, noyto modal er pichone chole jay
-+                $('#incotermTypeFormBox select').select2({
++                $('#sizeFormBox select').select2({
 +                    width: '100%',
 +                    dropdownParent: $(modal)
 +                });
 +            }
 +
-+            $('#addIncotermType').on('click', function() {
++            $('#addSize').on('click', function() {
 +                openModal(blankForm);
 +            });
 +
 +            // label er default click select2 theke focus kere ney
-+            $('#incotermTypeModal').on('click', 'label .select2', function(e) {
++            $('#sizeModal').on('click', 'label .select2', function(e) {
 +                e.preventDefault();
 +            });
 +
@@ -465,7 +431,7 @@ index 0000000..3b93a1b
 +            });
 +
 +            // Add + Update
-+            $(document).on('submit', '#incotermTypeForm', function(e) {
++            $(document).on('submit', '#sizeForm', function(e) {
 +                e.preventDefault();
 +                $('#formMsg').prop('hidden', true);
 +                var button = $(this).find('[type=submit]').prop('disabled', true);
@@ -526,20 +492,21 @@ index 0000000..3b93a1b
 +    </script>
 +@endpush
 diff --git a/routes/web.php b/routes/web.php
-index 92e6be9..9efbe42 100644
+index d3924d9..887422b 100644
 --- a/routes/web.php
 +++ b/routes/web.php
-@@ -638,5 +638,13 @@
-         Route::get('/order-type/edit/{id}', [\App\Http\Controllers\SystemSettings\OrderTypeController::class, 'edit'])->name('order-type.edit');
-         Route::put('/order-type/update/{id}', [\App\Http\Controllers\SystemSettings\OrderTypeController::class, 'update'])->name('order-type.update');
-         Route::delete('/order-type/distroy/{id}', [\App\Http\Controllers\SystemSettings\OrderTypeController::class, 'distroy'])->name('order-type.distroy');
-+        Route::get('/incoterm-type', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'index'])->name('incoterm-type.index');
-+        Route::get('/incoterm-type/getdata', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'getdata'])->name('incoterm-type.getdata');
-+        Route::get('/incoterm-type/template', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'template'])->name('incoterm-type.template');
-+        Route::post('/incoterm-type/import', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'import'])->name('incoterm-type.import');
-+        Route::post('/incoterm-type/store', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'store'])->name('incoterm-type.store');
-+        Route::get('/incoterm-type/edit/{id}', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'edit'])->name('incoterm-type.edit');
-+        Route::put('/incoterm-type/update/{id}', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'update'])->name('incoterm-type.update');
-+        Route::delete('/incoterm-type/distroy/{id}', [\App\Http\Controllers\SystemSettings\IncotermTypeController::class, 'distroy'])->name('incoterm-type.distroy');
+@@ -670,5 +670,13 @@
+         Route::get('/color/edit/{id}', [\App\Http\Controllers\SystemSettings\ColorController::class, 'edit'])->name('color.edit');
+         Route::put('/color/update/{id}', [\App\Http\Controllers\SystemSettings\ColorController::class, 'update'])->name('color.update');
+         Route::delete('/color/distroy/{id}', [\App\Http\Controllers\SystemSettings\ColorController::class, 'distroy'])->name('color.distroy');
++        Route::get('/size', [\App\Http\Controllers\SystemSettings\SizeController::class, 'index'])->name('size.index');
++        Route::get('/size/getdata', [\App\Http\Controllers\SystemSettings\SizeController::class, 'getdata'])->name('size.getdata');
++        Route::get('/size/template', [\App\Http\Controllers\SystemSettings\SizeController::class, 'template'])->name('size.template');
++        Route::post('/size/import', [\App\Http\Controllers\SystemSettings\SizeController::class, 'import'])->name('size.import');
++        Route::post('/size/store', [\App\Http\Controllers\SystemSettings\SizeController::class, 'store'])->name('size.store');
++        Route::get('/size/edit/{id}', [\App\Http\Controllers\SystemSettings\SizeController::class, 'edit'])->name('size.edit');
++        Route::put('/size/update/{id}', [\App\Http\Controllers\SystemSettings\SizeController::class, 'update'])->name('size.update');
++        Route::delete('/size/distroy/{id}', [\App\Http\Controllers\SystemSettings\SizeController::class, 'distroy'])->name('size.distroy');
      });
  });
+\ No newline at end of file
